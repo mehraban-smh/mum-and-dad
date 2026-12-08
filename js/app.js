@@ -6,6 +6,7 @@
   const C = window.APP_CONFIG || {};
   const PLACEHOLDER = 'media/placeholder.svg';
   const GAMES = ['sudoku', 'words', 'memory'];
+  const GOALS = GAMES.concat('fit');          // today's goal: one round of each game, and some exercise
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Small helpers ──────────────────────────────────────────
@@ -256,7 +257,7 @@
   }
   function allVoiceUrls() {
     const out = new Set();
-    ['greetings', 'praise'].forEach((g) => {
+    ['greetings', 'praise', 'fitPraise'].forEach((g) => {
       const v = (C[g] && C[g].voice) || {};
       Object.keys(v).forEach((k) => (v[k] || []).forEach((u) => out.add(u)));
     });
@@ -340,7 +341,7 @@
       const d = store.get(pkey('day'), null);
       return d && d.date === dayKey() ? d : { date: dayKey(), done: {} };
     },
-    doneToday() { const d = this.day(); return GAMES.filter((g) => d.done[g]).length; },
+    doneToday() { const d = this.day(); return GOALS.filter((g) => d.done[g]).length; },
     streak() {
       const s = store.get(pkey('streak'), null);
       return s && dayGap(s.last, dayKey()) <= 1 ? s.count : 0;
@@ -348,7 +349,7 @@
     finish(game, stars) {
       store.set(pkey('stars'), this.stars() + stars);
       const d = this.day();
-      const before = GAMES.every((g) => d.done[g]);
+      const before = GOALS.every((g) => d.done[g]);
       d.done[game] = (d.done[game] || 0) + 1;
       store.set(pkey('day'), d);
       const s = store.get(pkey('streak'), null);
@@ -358,7 +359,7 @@
         count = gap === 0 ? s.count : gap === 1 ? s.count + 1 : 1;
       }
       store.set(pkey('streak'), { last: dayKey(), count });
-      return { dailyDone: !before && GAMES.every((g) => d.done[g]), streak: count };
+      return { dailyDone: !before && GOALS.every((g) => d.done[g]), streak: count };
     },
     best(key) { return store.get(pkey('rec:' + key), null); },
     // Saves the value if it is better; returns true only when an older record was beaten.
@@ -479,13 +480,16 @@
   // ── Win screen ─────────────────────────────────────────────
   // Called by every game when it is finished, directly from a tap (so iPhone
   // lets the voice note play). opts: game, stars (1-3), stats [[label, value]],
-  // record (bool), share (text), nextLabel, onNext.
+  // record (bool), share (text), nextLabel, onNext, praise (which praise list to use).
   function reward(opts) {
     opts = opts || {};
     const stars = Math.max(1, Math.min(3, opts.stars || 1));
     const res = Progress.finish(opts.game, stars);
-    const text = fillName(pick(textsFor('praise'), pkey('praise')) || 'آفرین!');
-    const voice = pick(voicesFor('praise'), pkey('praisev'));
+    // Exercise has its own praise ("fitPraise"); anything missing falls back to the games' praise.
+    const group = opts.praise && textsFor(opts.praise).length ? opts.praise : 'praise';
+    const text = fillName(pick(textsFor(group), pkey(group)) || 'آفرین!');
+    const voices = voicesFor(group).length ? voicesFor(group) : voicesFor('praise');
+    const voice = pick(voices, pkey(group + 'v'));
     Buddy.hide();
     if (voice) Voice.play(voice);
     else {
@@ -603,7 +607,10 @@
     const occ = occasion();
     const wordsState = store.get(pkey('words'), null);
     const solved = store.get(pkey('sudoku-solved'), 0);
-    const NAMES = { sudoku: 'سودوکو', words: 'واژه‌چین', memory: 'جفت‌ها' };
+    const NAMES = { sudoku: 'سودوکو', words: 'واژه‌چین', memory: 'جفت‌ها', fit: 'ورزش' };
+    const all = GOALS.length;
+    const fit = App.fit ? App.fit.today() : { mins: 0 };
+    const walking = App.fit && App.fit.walking();
 
     const s = el(`<section class="screen home">
       <div class="hero">
@@ -640,15 +647,26 @@
         ${occ ? `<div class="occasion"><span>${occ[0]}</span>${esc(occ[1])}</div>` : ''}
 
         <div class="today">
-          <div class="ring ${done === 3 ? 'full' : ''}" style="--p:${done / 3}"><b>${done === 3 ? '🏆' : fa(done) + '/' + fa(3)}</b></div>
+          <div class="ring ${done === all ? 'full' : ''}" style="--p:${done / all}"><b>${done === all ? '🏆' : fa(done) + '/' + fa(all)}</b></div>
           <div class="today-text">
-            <b>${done === 3 ? 'هدف امروز کامل شد!' : 'هدف امروز'}</b>
-            <small>${done === 3 ? sp('آفرین! فردا دوباره می‌بینمت.', 'آفرین! فردا دوباره می‌بینمتون.') : 'از هر بازی، یک دست'}</small>
+            <b>${done === all ? 'هدف امروز کامل شد!' : 'هدف امروز'}</b>
+            <small>${done === all ? sp('آفرین! فردا دوباره می‌بینمت.', 'آفرین! فردا دوباره می‌بینمتون.') : 'از هر بازی یک دست، و کمی ورزش'}</small>
             <div class="goals">
-              ${GAMES.map((g) => `<span class="goal ${day.done[g] ? 'done' : ''}">${day.done[g] ? '✓ ' : ''}${NAMES[g]}</span>`).join('')}
+              ${GOALS.map((g) => `<span class="goal ${day.done[g] ? 'done' : ''}">${day.done[g] ? '✓ ' : ''}${NAMES[g]}</span>`).join('')}
             </div>
           </div>
         </div>
+
+        ${App.fit && !day.done.fit ? `<div class="ask">
+          ${photo()}
+          <div class="ask-text">
+            <b>${walking ? sp('پیاده‌روی خوش می‌گذره؟ 🚶', 'پیاده‌روی خوش می‌گذره؟ 🚶') : sp('امروز پیاده‌روی کردی؟', 'امروز پیاده‌روی کردید؟')}</b>
+            <div class="ask-btns">
+              ${walking ? '<button class="chip yes" data-go="fit">برگشتم</button>'
+                : '<button class="chip yes ask-yes">بله 👍</button><button class="chip" data-go="fit">بریم ورزش</button>'}
+            </div>
+          </div>
+        </div>` : ''}
 
         <h2 class="section-title">بازی‌ها</h2>
         <div class="games">
@@ -671,6 +689,14 @@
             ${day.done.memory ? '<span class="done-tag">✓ امروز</span>' : ''}
           </button>
         </div>
+
+        ${App.fit ? `<h2 class="section-title">ورزش</h2>
+        <button class="tile t-fit" data-go="fit" style="--i:3">
+          <span class="art fit-art">${App.fit.art()}</span>
+          <span class="tile-text"><b>ورزش</b><small>${fit.mins ? 'امروز ' + fa(fit.mins) + ' دقیقه' : 'پیاده‌روی و نرمش'}</small></span>
+          <span class="go">${ICON.go}</span>
+          ${day.done.fit ? '<span class="done-tag">✓ امروز</span>' : ''}
+        </button>` : ''}
 
         <button class="send">
           <span class="ico">💌</span>
@@ -705,6 +731,8 @@
       b.onclick = () => { Sound.tap(); setTimeout(() => App.go(b.dataset.go), 110); };
     });
     s.querySelector('.send').onclick = () => { Sound.tap(); openSendSheet(); };
+    const askYes = s.querySelector('.ask-yes');
+    if (askYes) askYes.onclick = () => { Sound.tap(); App.fit.ask(); };
     const vb = s.querySelector('.voice-btn');
     if (vb) vb.onclick = () => Voice.play(voice, vb);
     const ci = s.querySelector('.close-install');
@@ -730,7 +758,7 @@
     games: {},
     current: null,
     root: null,
-    util: { el, esc, fa, clock, rand, sp, store, shuffle, pick, Sound, Voice, FX, Buddy, Progress, reward, topbar, toast, pkey, photo, who, ICON },
+    util: { el, esc, fa, clock, rand, sp, store, shuffle, pick, Sound, Voice, FX, Buddy, Progress, reward, topbar, toast, pkey, photo, who, ICON, dayKey, share },
 
     start() {
       this.root = document.getElementById('app');

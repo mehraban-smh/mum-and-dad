@@ -68,6 +68,25 @@ window.APP_CONFIG = {
     voice: { mom: [], dad: [], both: [] },
   },
 
+  // Shown (and played) after a walk or a stretching routine.
+  fitPraise: {
+    text: {
+      one: [
+        'آفرین {name}! بدنت ازت تشکر می‌کنه 💪',
+        'عالی بود {name}! همین‌طور ادامه بده.',
+        'باریکلا {name}! خیلی خوشحالم که ورزش کردی.',
+        'دمت گرم {name}! همیشه سلامت باشی.',
+      ],
+      both: [
+        'آفرین {name}! بدنتون ازتون تشکر می‌کنه 💪',
+        'عالی بود! همین‌طور ادامه بدید.',
+        'باریکلا! خیلی خوشحالم که ورزش کردید.',
+        'دمتون گرم! همیشه سلامت باشید.',
+      ],
+    },
+    voice: { mom: [], dad: [], both: [] },
+  },
+
   // Short things "you" say DURING a game, in a small bubble with your photo.
   // "one" is for Mum or Dad alone; "both" (optional) is for playing together.
   buddy: {
@@ -97,11 +116,24 @@ window.APP_CONFIG = {
       one: ['این کلمه رو هم بلد بودی؟ آفرین! 👏', 'به‌به، یه کلمه‌ی اضافه!'],
       both: ['این کلمه رو هم بلد بودید؟ آفرین! 👏', 'به‌به، یه کلمه‌ی اضافه!'],
     },
+    // During a stretching routine, and when a walk starts
+    move: {
+      one: ['عالیه! 💪', 'آروم و راحت، عجله نکن', 'نفس کشیدن یادت نره 😊', 'خیلی خوبه، ادامه بده!'],
+      both: ['عالیه! 💪', 'آروم و راحت، عجله نکنید', 'نفس کشیدن یادتون نره 😊', 'خیلی خوبه، ادامه بدید!'],
+    },
+    walk: {
+      one: ['خوش بگذره! مواظب خودت باش 🚶', 'هوای تازه نوش جان! 🌿'],
+      both: ['خوش بگذره! مواظب خودتون باشید 🚶', 'هوای تازه نوش جان! 🌿'],
+    },
     photo: {
       one: ['جانم {name}؟ 😊', 'منم دلم برات تنگ شده ❤️', 'از دور می‌بوسمت 😘', 'قربونت برم {name}!'],
       both: ['جانم؟ 😊', 'منم دلم براتون تنگ شده ❤️', 'از دور می‌بوسمتون 😘', 'قربونتون برم!'],
     },
   },
+
+  // Exercise: minutes of walking to aim for each day (they can change it in the
+  // app), and minutes of movement to aim for each week.
+  fit: { walkGoal: 20, weekGoal: 150 },
 
   // Family photos for the memory game, e.g. 'media/family/01.jpg'.
   // Up to 10 are used; if there are fewer, pictures fill the rest.
