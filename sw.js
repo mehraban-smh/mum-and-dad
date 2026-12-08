@@ -1,6 +1,6 @@
 /* Offline support: the app keeps working without internet once opened.
  * When you change any file, bump VERSION so phones pick up the new copy. */
-const VERSION = 'bagh-yad-v3';
+const VERSION = 'bagh-yad-v4';
 const CORE = [
   './',
   './index.html',
@@ -10,19 +10,26 @@ const CORE = [
   './js/config.js',
   './js/app.js',
   './js/sudoku.js',
+  './js/word-levels.js',
   './js/words.js',
   './js/memory.js',
   './js/moves.js',
   './js/fit.js',
+  './js/sleep.js',
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './media/placeholder.svg',
+  './media/mike/head.webp',
   './cal/workout-08.ics',
   './cal/workout-10.ics',
   './cal/workout-17.ics',
   './cal/workout-19.ics',
+  './cal/sleep-2130.ics',
+  './cal/sleep-2200.ics',
+  './cal/sleep-2230.ics',
+  './cal/sleep-2300.ics',
 ];
 
 self.addEventListener('install', (e) => {

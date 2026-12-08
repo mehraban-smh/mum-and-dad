@@ -257,7 +257,7 @@
   }
   function allVoiceUrls() {
     const out = new Set();
-    ['greetings', 'praise', 'fitPraise'].forEach((g) => {
+    ['greetings', 'praise', 'fitPraise', 'goodnight'].forEach((g) => {
       const v = (C[g] && C[g].voice) || {};
       Object.keys(v).forEach((k) => (v[k] || []).forEach((u) => out.add(u)));
     });
@@ -571,6 +571,12 @@
   }
 
   const ART = {
+    sleep: `<svg class="art" viewBox="0 0 96 96">
+      <path d="M62 14a34 34 0 1 0 22 50 28 28 0 0 1-22-50z" fill="#fff3c4"/>
+      <path d="M62 14a34 34 0 1 0 22 50 28 28 0 0 1-22-50z" fill="none" stroke="#f1c75b" stroke-width="3"/>
+      <g fill="#fff"><path d="M74 24l2.2 5 5 2.2-5 2.2-2.2 5-2.2-5-5-2.2 5-2.2z"/><circle cx="86" cy="46" r="2.4"/><circle cx="60" cy="40" r="1.8"/></g>
+      <g fill="#f1c75b" font-size="15" font-weight="800"><text x="38" y="58">z</text><text x="48" y="48" font-size="11">z</text></g>
+    </svg>`,
     sudoku: `<svg class="art" viewBox="0 0 96 96"><g transform="rotate(-8 48 48)">
       <rect x="9" y="9" width="78" height="78" rx="15" fill="#fff"/>
       <path d="M35 11v74M61 11v74M11 35h74M11 61h74" stroke="#f3d39b" stroke-width="2.5"/>
@@ -611,6 +617,7 @@
     const all = GOALS.length;
     const fit = App.fit ? App.fit.today() : { mins: 0 };
     const walking = App.fit && App.fit.walking();
+    const night = !walking && App.sleep && App.sleep.night() && !App.sleep.calmToday();   // late: offer the sleep section first
 
     const s = el(`<section class="screen home">
       <div class="hero">
@@ -657,7 +664,13 @@
           </div>
         </div>
 
-        ${App.fit && !day.done.fit ? `<div class="ask">
+        ${night ? `<div class="ask night">
+          ${photo()}
+          <div class="ask-text">
+            <b>${sp('دیروقته {name}؛ قبل از خواب چند نفس آرام بکشیم؟ 🌙', 'دیروقته {name}؛ قبل از خواب چند نفس آرام بکشیم؟ 🌙').replace('{name}', esc(p.call))}</b>
+            <div class="ask-btns"><button class="chip yes" data-go="sleep">بریم 🌙</button></div>
+          </div>
+        </div>` : App.fit && !day.done.fit ? `<div class="ask">
           ${photo()}
           <div class="ask-text">
             <b>${walking ? sp('پیاده‌روی خوش می‌گذره؟ 🚶', 'پیاده‌روی خوش می‌گذره؟ 🚶') : sp('امروز پیاده‌روی کردی؟', 'امروز پیاده‌روی کردید؟')}</b>
@@ -693,9 +706,16 @@
         ${App.fit ? `<h2 class="section-title">ورزش</h2>
         <button class="tile t-fit" data-go="fit" style="--i:3">
           <span class="art fit-art">${App.fit.art()}</span>
-          <span class="tile-text"><b>ورزش</b><small>${fit.mins ? 'امروز ' + fa(fit.mins) + ' دقیقه' : 'پیاده‌روی و نرمش'}</small></span>
+          <span class="tile-text"><b>ورزش</b><small>${fit.mins ? 'امروز ' + fa(fit.mins) + ' دقیقه' : 'نرمش، قدرتی، هوازی'}</small></span>
           <span class="go">${ICON.go}</span>
           ${day.done.fit ? '<span class="done-tag">✓ امروز</span>' : ''}
+        </button>` : ''}
+
+        ${App.sleep ? `<h2 class="section-title">شب</h2>
+        <button class="tile t-sleep" data-go="sleep" style="--i:4">
+          ${ART.sleep}
+          <span class="tile-text"><b>خواب آرام</b><small>نفس آرام و شل کردن بدن، قبل از خواب</small></span>
+          <span class="go">${ICON.go}</span>
         </button>` : ''}
 
         <button class="send">
@@ -758,7 +778,7 @@
     games: {},
     current: null,
     root: null,
-    util: { el, esc, fa, clock, rand, sp, store, shuffle, pick, Sound, Voice, FX, Buddy, Progress, reward, topbar, toast, pkey, photo, who, ICON, dayKey, share },
+    util: { el, esc, fa, clock, rand, sp, store, shuffle, pick, Sound, Voice, FX, Buddy, Progress, reward, topbar, toast, pkey, photo, who, ICON, dayKey, share, textsFor, voicesFor, fillName },
 
     start() {
       this.root = document.getElementById('app');

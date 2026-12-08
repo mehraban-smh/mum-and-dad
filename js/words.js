@@ -31,11 +31,13 @@
 
   // Use Persian ی and ک everywhere.
   const norm = (s) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, '');
-  const LEVELS = RAW_LEVELS.map((L) => ({
+  // The first levels are written by hand; hundreds more come from js/word-levels.js.
+  const LEVELS = RAW_LEVELS.concat(window.WORD_LEVELS || []).map((L) => ({
     letters: [...norm(L.l)],
     words: L.w.map(norm).sort((a, b) => a.length - b.length),
     bonus: (L.b || []).map(norm),
   }));
+  const CH = 20, CHAPTERS = Math.ceil(LEVELS.length / CH);   // the map shows one chapter of levels at a time
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SHUFFLE_ICON = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14 5.3"/><path d="M4 12a8 8 0 0 1 14-5.300"/><path d="M18 2.500v4.500h-4.500"/><path d="M6 21.500V17h4.500"/></svg>';
 
@@ -53,7 +55,10 @@
     };
     if (st.level >= LEVELS.length) st.level = LEVELS.length - 1;
     if (st.max >= LEVELS.length) st.max = LEVELS.length - 1;
+    const was = st.max;
+    while (st.stars[st.max] && st.max < LEVELS.length - 1) st.max++;   // new levels were added after the one they finished last
     L = LEVELS[st.level];
+    if (st.max > was && st.level === was && !st.found.length) openLevel(st.max);   // …so carry on with the first new one
   }
   const save = () => store.set(pkey('words'), st);
   function openLevel(i) {
@@ -387,42 +392,51 @@
       stats: [['مرحله', fa(lvl + 1)], ['راهنما', fa(hintsUsed)], ['کلمه‌ی اضافه', fa(extra)]],
       share: sp(`مرحله‌ی ${fa(lvl + 1)} واژه‌چین را تمام کردم!`, `با هم مرحله‌ی ${fa(lvl + 1)} واژه‌چین را تمام کردیم!`),
       nextLabel: last ? 'دیدن همه‌ی مرحله‌ها' : 'مرحله‌ی بعد',
-      onNext: last ? renderMap : render,
+      onNext: last ? () => renderMap() : render,
     });
   }
 
   // ── The map of levels ──────────────────────────────────────
-  function renderMap() {
+  // The levels are shown one chapter at a time, so the map stays short however many there are.
+  function renderMap(ch) {
     unmount();
     Buddy.watch(false);
     root.innerHTML = '';
-    const n = LEVELS.length, stepY = 112;
-    const pos = (i) => [150 + 100 * Math.sin(i * 1.05), 62 + i * stepY];
+    const open = Math.floor(st.max / CH);         // the furthest chapter they have reached
+    ch = Math.max(0, Math.min(open, ch == null ? Math.floor(st.level / CH) : ch));
+    const from = ch * CH, n = Math.min(CH, LEVELS.length - from), stepY = 112;
+    const pos = (k) => [150 + 100 * Math.sin((from + k) * 1.05), 62 + k * stepY];
     const H = 62 + (n - 1) * stepY + 90;
     const total = Object.keys(st.stars).reduce((a, k) => a + (st.stars[k] || 0), 0);
-    const pts = LEVELS.map((_, i) => pos(i));
+    const pts = Array.from({ length: n }, (_, k) => pos(k));
     let d = `M${pts[0][0]} ${pts[0][1]}`;
-    for (let i = 1; i < n; i++) {
-      const my = (pts[i - 1][1] + pts[i][1]) / 2;
-      d += ` C${pts[i - 1][0]} ${my} ${pts[i][0]} ${my} ${pts[i][0]} ${pts[i][1]}`;
+    for (let k = 1; k < n; k++) {
+      const my = (pts[k - 1][1] + pts[k][1]) / 2;
+      d += ` C${pts[k - 1][0]} ${my} ${pts[k][0]} ${my} ${pts[k][0]} ${pts[k][1]}`;
     }
     const s = el(`<section class="screen">
-      ${topbar('مرحله‌ها')}
+      ${topbar('مرحله‌ها', '<button class="chip back">بازی</button>')}
       <div class="pad map-wrap">
-        <p class="lead">⭐ ${fa(total)} ستاره از ${fa(n * 3)}</p>
+        <p class="lead">⭐ ${fa(total)} ستاره — مرحله‌ی <b>${fa(st.max + 1)}</b> از ${fa(LEVELS.length)}</p>
+        <div class="chap">
+          <button class="chip prev" ${ch === 0 ? 'disabled' : ''}>→ قبلی</button>
+          <button class="chip all">فصل ${fa(ch + 1)} از ${fa(CHAPTERS)} ▾</button>
+          <button class="chip next" ${ch >= open ? 'disabled' : ''}>بعدی ←</button>
+        </div>
         <div class="map" style="height:${H}px">
           <svg viewBox="0 0 300 ${H}" preserveAspectRatio="none">
             <path d="${d}" fill="none" stroke="#d9cfb4" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 22"/>
           </svg>
-          ${LEVELS.map((_, i) => {
-            const stars = st.stars[i] || 0;
+          ${pts.map((p, k) => {
+            const i = from + k, stars = st.stars[i] || 0;
             const state = stars ? 'done' : i === st.max ? 'current' : i < st.max ? 'done' : 'locked';
-            return `<button class="node ${state}" data-i="${i}" style="left:${pts[i][0]}px;top:${pts[i][1]}px">
+            return `<button class="node ${state} ${i >= 999 ? 'wide' : ''}" data-i="${i}" style="left:${p[0]}px;top:${p[1]}px">
               ${state === 'locked' ? '🔒' : fa(i + 1)}
               ${stars ? `<span class="st">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` : ''}
             </button>`;
           }).join('')}
         </div>
+        ${ch < open ? '<button class="btn primary more">فصل بعد</button>' : ''}
       </div>
     </section>`);
     s.querySelectorAll('.node').forEach((b) => {
@@ -434,7 +448,37 @@
         render();
       };
     });
+    s.querySelector('.back').onclick = () => { Sound.tap(); render(); };
+    s.querySelector('.prev').onclick = () => { Sound.tap(); renderMap(ch - 1); };
+    s.querySelector('.next').onclick = () => { Sound.tap(); renderMap(ch + 1); };
+    const more = s.querySelector('.more');
+    if (more) more.onclick = () => { Sound.tap(); renderMap(ch + 1); };
+    s.querySelector('.all').onclick = () => {
+      Sound.tap();
+      const sh = el(`<div class="sheet"><div class="sheet-card">
+        <h2>فصل‌ها</h2>
+        <p>هر فصل ${fa(CH)} مرحله دارد. فصل‌های بعدی با تمام کردن مرحله‌ها باز می‌شوند.</p>
+        <div class="chap-grid">
+          ${Array.from({ length: CHAPTERS }, (_, c) => `<button data-c="${c}" class="${c > open ? 'locked' : c === open ? 'cur' : 'done'}">${fa(c + 1)}</button>`).join('')}
+        </div>
+        <button class="btn ghost close">بستن</button>
+      </div></div>`);
+      sh.addEventListener('click', (e) => { if (e.target === sh) sh.remove(); });
+      sh.querySelector('.close').onclick = () => sh.remove();
+      sh.querySelectorAll('[data-c]').forEach((b) => {
+        b.onclick = () => {
+          if (+b.dataset.c > open) { Sound.soft(); return; }
+          Sound.tap();
+          sh.remove();
+          renderMap(+b.dataset.c);
+        };
+      });
+      document.body.appendChild(sh);
+      const cur = sh.querySelector('.cur');
+      if (cur) cur.scrollIntoView({ block: 'center' });
+    };
     root.appendChild(s);
+    window.scrollTo(0, 0);
     const cur = s.querySelector('.node.current') || s.querySelector(`.node[data-i="${st.level}"]`);
     if (cur) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 50);
   }

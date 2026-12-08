@@ -87,6 +87,26 @@ window.APP_CONFIG = {
     voice: { mom: [], dad: [], both: [] },
   },
 
+  // Shown (and played, if you add a voice note) at the end of a breathing or
+  // relaxing session in the sleep section.
+  goodnight: {
+    text: {
+      one: [
+        'شب بخیر {name}. خوب بخوابی 🌙',
+        'شبت آروم {name}. فردا باهات حرف می‌زنم.',
+        'خواب‌های خوب ببینی {name} 💙',
+        'شب بخیر {name}. دوستت دارم.',
+      ],
+      both: [
+        'شب بخیر {name}. خوب بخوابید 🌙',
+        'شبتون آروم. فردا باهاتون حرف می‌زنم.',
+        'خواب‌های خوب ببینید 💙',
+        'شب بخیر {name}. دوستتون دارم.',
+      ],
+    },
+    voice: { mom: [], dad: [], both: [] },
+  },
+
   // Short things "you" say DURING a game, in a small bubble with your photo.
   // "one" is for Mum or Dad alone; "both" (optional) is for playing together.
   buddy: {
@@ -124,6 +144,15 @@ window.APP_CONFIG = {
     walk: {
       one: ['خوش بگذره! مواظب خودت باش 🚶', 'هوای تازه نوش جان! 🌿'],
       both: ['خوش بگذره! مواظب خودتون باشید 🚶', 'هوای تازه نوش جان! 🌿'],
+    },
+    // After they answer "how did you sleep last night?" in the sleep section.
+    sleptWell: {
+      one: ['چه خوب! خیالم راحت شد 😊', 'عالیه {name}! همیشه خوب بخوابی.'],
+      both: ['چه خوب! خیالم راحت شد 😊', 'عالیه! همیشه خوب بخوابید.'],
+    },
+    sleptBad: {
+      one: ['ای بابا… امشب قبل از خواب چند نفس آرام بکش 🌙', 'امشب با هم آرام می‌شیم {name} 💙'],
+      both: ['ای بابا… امشب قبل از خواب چند نفس آرام بکشید 🌙', 'امشب با هم آرام می‌شیم 💙'],
     },
     photo: {
       one: ['جانم {name}؟ 😊', 'منم دلم برات تنگ شده ❤️', 'از دور می‌بوسمت 😘', 'قربونت برم {name}!'],
