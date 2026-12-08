@@ -1,7 +1,8 @@
-/* واژه‌چین — make Persian words from a wheel of letters. Tap letters or slide a finger across them. */
+/* واژه‌چین — make Persian words from a wheel of letters. Tap letters or slide a finger
+ * across them. Letters fly into place, each level earns stars, and a map shows the journey. */
 (function () {
   'use strict';
-  const { el, esc, fa, store, shuffle, Sound, reward, topbar, toast, pkey } = App.util;
+  const { el, esc, fa, sp, store, shuffle, Sound, FX, Buddy, reward, topbar, toast, pkey } = App.util;
 
   // l = letters on the wheel, w = words to find, b = extra real words (praised, not required)
   const RAW_LEVELS = [
@@ -35,17 +36,32 @@
     words: L.w.map(norm).sort((a, b) => a.length - b.length),
     bonus: (L.b || []).map(norm),
   }));
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SHUFFLE_ICON = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14 5.3"/><path d="M4 12a8 8 0 0 1 14-5.300"/><path d="M18 2.500v4.500h-4.500"/><path d="M6 21.500V17h4.500"/></svg>';
 
   // ── State ──────────────────────────────────────────────────
-  let root = null, st = null, L = null, sel = [], slotsEl = null, curEl = null, wheel = null, svg = null;
-  let letterEls = [], centers = [], drag = null, pointerPos = null;
+  let root = null, st = null, L = null, sel = [], slotsEl = null, curEl = null, wheel = null, svg = null, countEl = null;
+  let letterEls = [], centers = [], slotMap = {}, drag = null, pointerPos = null, almostSaid = false;
 
   function load() {
-    st = store.get(pkey('words'), null) || { level: 0, found: [], hints: {}, bonus: [] };
-    if (st.level >= LEVELS.length) st.level = 0;
+    const s = store.get(pkey('words'), null) || {};
+    st = {
+      level: s.level || 0,
+      max: s.max == null ? (s.level || 0) : s.max,
+      stars: s.stars || {},
+      found: s.found || [], hints: s.hints || {}, bonus: s.bonus || [], used: s.used || 0,
+    };
+    if (st.level >= LEVELS.length) st.level = LEVELS.length - 1;
+    if (st.max >= LEVELS.length) st.max = LEVELS.length - 1;
     L = LEVELS[st.level];
   }
   const save = () => store.set(pkey('words'), st);
+  function openLevel(i) {
+    st.level = i;
+    st.found = []; st.hints = {}; st.bonus = []; st.used = 0;
+    L = LEVELS[i];
+    save();
+  }
 
   function mount(r) {
     root = r;
@@ -57,25 +73,31 @@
     window.removeEventListener('resize', layoutWheel);
   }
 
+  // ── The game screen ────────────────────────────────────────
   function render() {
     unmount();
     root.innerHTML = '';
-    sel = [];
+    L = LEVELS[st.level];
+    sel = []; almostSaid = false;
     const s = el(`<section class="screen words">
-      ${topbar('واژه‌چین', `<span class="chip">مرحله‌ی ${fa(st.level + 1)}</span>`)}
-      <div class="slots ${L.words.length > 4 ? 'two' : ''}"></div>
-      <div class="current"></div>
-      <div class="wheel-wrap"><div class="wheel"><svg></svg><button class="shuffle" aria-label="جابه‌جا کردن حروف">🔄</button></div></div>
-      <div class="tools">
-        <button class="tool hint">💡 راهنما</button>
-        <button class="tool erase">⌫ پاک کن</button>
-        <button class="tool primary ok">✓ تأیید</button>
+      ${topbar('واژه‌چین', '<button class="chip map-btn">🗺️ مرحله‌ها</button>')}
+      <div class="pad">
+        <div class="statbar"><span>مرحله‌ی <b>${fa(st.level + 1)}</b></span><span class="count"></span></div>
+        <div class="slots"></div>
+        <div class="current"></div>
+        <div class="wheel-wrap"><div class="wheel"><svg></svg><button class="shuffle" aria-label="جابه‌جا کردن حروف">${SHUFFLE_ICON}</button></div></div>
+        <div class="tools">
+          <button class="tool hint">💡 راهنما</button>
+          <button class="tool erase">⌫ پاک کن</button>
+          <button class="tool primary ok">✓ تأیید</button>
+        </div>
       </div>
     </section>`);
     slotsEl = s.querySelector('.slots');
     curEl = s.querySelector('.current');
     wheel = s.querySelector('.wheel');
-    svg = s.querySelector('svg');
+    svg = s.querySelector('.wheel svg');
+    countEl = s.querySelector('.count');
 
     const order = shuffle(L.letters.map((_, i) => i));
     letterEls = order.map((i) => {
@@ -87,15 +109,20 @@
       return b;
     });
 
-    s.querySelector('.shuffle').onclick = () => {
-      Sound.tap();
+    const shuffleBtn = s.querySelector('.shuffle');
+    shuffleBtn.onclick = () => {
+      Sound.flip();
       shuffle(letterEls);
       clearSel();
       layoutWheel();
+      shuffleBtn.classList.remove('spin');
+      void shuffleBtn.offsetWidth;
+      shuffleBtn.classList.add('spin');
     };
     s.querySelector('.hint').onclick = hint;
     s.querySelector('.erase').onclick = () => { if (sel.length) { sel.pop(); Sound.tap(); paintSel(); } };
     s.querySelector('.ok').onclick = () => submit();
+    s.querySelector('.map-btn').onclick = () => { Sound.tap(); renderMap(); };
 
     wheel.addEventListener('pointerdown', onDown);
     wheel.addEventListener('pointermove', onMove);
@@ -104,19 +131,26 @@
     window.addEventListener('resize', layoutWheel);
 
     root.appendChild(s);
-    paintSlots();
+    buildSlots();
     paintSel();
+    paintCount();
     layoutWheel();
+    Buddy.watch(true);
+    if (!st.found.length) setTimeout(() => Buddy.say('start', { chance: 0.6 }), 500);
+  }
+
+  function paintCount() {
+    countEl.innerHTML = `<b>${fa(st.found.length)}</b> از <b>${fa(L.words.length)}</b> کلمه`;
   }
 
   // ── Wheel layout ───────────────────────────────────────────
   function layoutWheel() {
-    if (!wheel) return;
+    if (!wheel || !wheel.isConnected) return;
     const n = letterEls.length;
-    const W = Math.min(290, Math.round(window.innerWidth * 0.74));
-    const btn = n <= 4 ? 76 : n <= 6 ? 68 : 62;
+    const W = Math.min(270, Math.round(window.innerWidth * 0.7));
+    const btn = n <= 4 ? 74 : n <= 6 ? 66 : 60;
     wheel.style.width = wheel.style.height = W + 'px';
-    const R = W / 2 - btn / 2 - 8;
+    const R = W / 2 - btn / 2 - 10;
     centers = [];
     letterEls.forEach((b, k) => {
       const a = -Math.PI / 2 + (2 * Math.PI * k) / n;
@@ -124,7 +158,7 @@
       b.style.width = b.style.height = btn + 'px';
       b.style.left = (x - btn / 2) + 'px';
       b.style.top = (y - btn / 2) + 'px';
-      b.style.fontSize = Math.round(btn * 0.46) + 'px';
+      b.style.fontSize = Math.round(btn * 0.5) + 'px';
       centers[+b.dataset.i] = [x, y];
     });
     svg.setAttribute('viewBox', `0 0 ${W} ${W}`);
@@ -136,7 +170,7 @@
     const pts = sel.map((i) => centers[i]).filter(Boolean);
     if (drag && drag.active && pointerPos && pts.length) pts.push(pointerPos);
     svg.innerHTML = pts.length > 1
-      ? `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#1d7874" stroke-opacity=".35" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`
+      ? `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#eeb23e" stroke-opacity=".85" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`
       : '';
   }
 
@@ -144,6 +178,10 @@
   function letterAt(x, y) {
     const t = document.elementFromPoint(x, y);
     return t && t.closest ? t.closest('.letter') : null;
+  }
+  function addLetter(i) {
+    sel.push(i);
+    Sound.note(sel.length - 1, { dur: 0.25, vol: 0.1 });
   }
 
   function onDown(e) {
@@ -155,8 +193,7 @@
     if (sel.includes(i)) {
       if (sel[sel.length - 1] === i) drag.removeOnUp = true;
     } else {
-      sel.push(i);
-      Sound.tap();
+      addLetter(i);
     }
     try { wheel.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     paintSel();
@@ -170,7 +207,7 @@
     if (b) {
       const i = +b.dataset.i;
       if (!sel.includes(i)) {
-        sel.push(i); drag.moved = true; drag.removeOnUp = false; Sound.tap(); paintSel();
+        addLetter(i); drag.moved = true; drag.removeOnUp = false; paintSel();
       } else if (sel.length >= 2 && sel[sel.length - 2] === i) {
         sel.pop(); drag.moved = true; drag.removeOnUp = false; paintSel();
       }
@@ -194,26 +231,85 @@
     letterEls.forEach((b) => b.classList.toggle('on', sel.includes(+b.dataset.i)));
     const w = sel.map((i) => L.letters[i]).join('');
     curEl.classList.remove('shake');
-    curEl.innerHTML = w ? esc(w) : '<span class="ph">حروف را یکی‌یکی لمس کنید، یا انگشتتان را روی آنها بکشید</span>';
+    curEl.innerHTML = w ? `<span class="word">${esc(w)}</span>`
+      : '<span class="ph">حروف را یکی‌یکی لمس کنید،<br>یا انگشتتان را روی آنها بکشید</span>';
     drawLine();
   }
 
   // ── Word slots ─────────────────────────────────────────────
-  function paintSlots(justFound) {
-    slotsEl.innerHTML = L.words.map((w) => {
-      const long = w.length >= 5 ? ' long' : '';
-      if (st.found.includes(w)) {
-        return `<div class="slot found${long}${w === justFound ? ' just' : ''}"><span class="word">${esc(w)}</span></div>`;
-      }
-      const shown = st.hints[w] || [];
-      const boxes = [...w].map((ch, k) => shown.includes(k)
-        ? `<span class="box hinted">${esc(ch)}</span>` : '<span class="box"></span>').join('');
-      return `<div class="slot${long}">${boxes}</div>`;
-    }).join('');
+  function buildSlots() {
+    slotsEl.className = 'slots' + (L.words.length > 4 ? ' two' : '');
+    slotsEl.innerHTML = '';
+    slotMap = {};
+    L.words.forEach((w) => {
+      const d = document.createElement('div');
+      d.className = 'slot' + (w.length >= 5 ? ' long' : '');
+      const boxes = [...w].map(() => {
+        const b = document.createElement('span');
+        b.className = 'box';
+        d.appendChild(b);
+        return b;
+      });
+      slotMap[w] = { el: d, boxes };
+      slotsEl.appendChild(d);
+      if (st.found.includes(w)) fillSlot(w, false);
+      else (st.hints[w] || []).forEach((k) => { boxes[k].textContent = [...w][k]; });
+    });
+  }
+
+  function popBox(b, delay) {
+    b.classList.remove('pop');
+    b.style.animationDelay = (delay || 0) + 'ms';
+    void b.offsetWidth;
+    b.classList.add('pop');
+  }
+
+  function fillSlot(w, animate) {
+    const s = slotMap[w];
+    s.el.classList.add('found');
+    s.boxes.forEach((b, k) => {
+      b.textContent = [...w][k];
+      if (animate) popBox(b, k * 60);
+    });
+  }
+
+  // Letters leave the wheel and land in their boxes.
+  function flyWord(w, picked) {
+    const s = slotMap[w];
+    if (reducedMotion || !document.body.animate) { fillSlot(w, true); return; }
+    picked.forEach((li, k) => {
+      const from = letterEls.find((b) => +b.dataset.i === li);
+      const to = s.boxes[k];
+      const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+      const ch = L.letters[li];
+      const f = document.createElement('div');
+      f.className = 'fly';
+      f.textContent = ch;
+      f.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;font-size:${Math.round(a.width * 0.5)}px`;
+      document.body.appendChild(f);
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+      const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      const sc = b.width / a.width;
+      const anim = f.animate([
+        { transform: 'translate(0,0) scale(1)' },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.6 - 30}px) scale(${(1 + sc) / 2})`, offset: 0.55 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${sc})` },
+      ], { duration: 430, delay: k * 70, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'both' });
+      anim.onfinish = () => {
+        f.remove();
+        to.textContent = ch;
+        if (k === picked.length - 1) {
+          s.el.classList.add('found');
+          s.boxes.forEach((bx, n) => popBox(bx, n * 40));
+          FX.burstAt(s.el, { count: 12, power: 150, size: 7 });
+        } else popBox(to, 0);
+      };
+    });
   }
 
   function submit() {
-    const w = sel.map((i) => L.letters[i]).join('');
+    const picked = sel.slice();
+    const w = picked.map((i) => L.letters[i]).join('');
     if (w.length < 2) {
       if (w.length) toast('دست‌کم دو حرف انتخاب کنید');
       return;
@@ -222,18 +318,22 @@
       if (st.found.includes(w)) { toast('این کلمه را قبلاً پیدا کرده‌اید'); Sound.soft(); clearSel(); return; }
       st.found.push(w);
       save();
+      flyWord(w, picked);
       clearSel();
-      paintSlots(w);
-      if (st.found.length === L.words.length) { win(); return; }
-      Sound.good();
-      toast('آفرین! «' + w + '»', 'good');
+      paintCount();
+      const left = L.words.length - st.found.length;
+      if (!left) { win(); return; }
+      Sound.great();
+      if (left === 1 && L.words.length > 3 && !almostSaid) { almostSaid = true; Buddy.say('almost', { force: true }); }
+      else Buddy.say('good', { chance: 0.45, gap: 7000 });
       return;
     }
     if (L.bonus.includes(w)) {
       if (!st.bonus.includes(w)) {
         st.bonus.push(w); save();
         Sound.good();
-        toast('👏 این هم یک کلمه‌ی درست است!', 'good');
+        FX.burstAt(curEl, { count: 10, power: 150, size: 7 });
+        if (!Buddy.say('bonus', { gap: 2500 })) toast('👏 این هم یک کلمه‌ی درست است!', 'good');
       } else {
         toast('این کلمه را قبلاً گفته‌اید');
       }
@@ -245,6 +345,7 @@
     curEl.classList.remove('shake');
     void curEl.offsetWidth;
     curEl.classList.add('shake');
+    Buddy.say('oops', { chance: 0.3, gap: 12000 });
     setTimeout(clearSel, 650);
   }
 
@@ -255,26 +356,87 @@
     let k = 0;
     while (shown.includes(k)) k++;
     shown.push(k);
-    Sound.tap();
+    st.used++;
+    Sound.good();
+    const box = slotMap[w].boxes[k];
+    box.textContent = [...w][k];
+    popBox(box, 0);
+    FX.burstAt(box, { count: 6, power: 110, size: 6 });
     if (shown.length >= w.length) {
       st.found.push(w);
+      fillSlot(w, true);
+      paintCount();
       save();
-      paintSlots(w);
-      if (st.found.length === L.words.length) { win(); return; }
+      if (st.found.length === L.words.length) win();
       return;
     }
     save();
-    paintSlots();
   }
 
   function win() {
-    const last = st.level + 1 >= LEVELS.length;
-    st = { level: last ? 0 : st.level + 1, found: [], hints: {}, bonus: [] };
-    save();
-    store.set(pkey('words-done'), store.get(pkey('words-done'), 0) + 1);
-    L = LEVELS[st.level];
-    if (last) toast('همه‌ی مراحل تمام شد! از اول شروع می‌کنیم 🎉', 'good');
-    reward({ nextLabel: 'مرحله‌ی بعد', onNext: render });
+    const lvl = st.level;
+    const stars = st.used === 0 ? 3 : st.used <= 2 ? 2 : 1;
+    const hintsUsed = st.used, extra = st.bonus.length;
+    const last = lvl + 1 >= LEVELS.length;
+    st.stars[lvl] = Math.max(st.stars[lvl] || 0, stars);
+    st.max = Math.max(st.max, Math.min(LEVELS.length - 1, lvl + 1));
+    openLevel(last ? lvl : lvl + 1);
+    Buddy.watch(false);
+    reward({
+      game: 'words', stars,
+      stats: [['مرحله', fa(lvl + 1)], ['راهنما', fa(hintsUsed)], ['کلمه‌ی اضافه', fa(extra)]],
+      share: sp(`مرحله‌ی ${fa(lvl + 1)} واژه‌چین را تمام کردم!`, `با هم مرحله‌ی ${fa(lvl + 1)} واژه‌چین را تمام کردیم!`),
+      nextLabel: last ? 'دیدن همه‌ی مرحله‌ها' : 'مرحله‌ی بعد',
+      onNext: last ? renderMap : render,
+    });
+  }
+
+  // ── The map of levels ──────────────────────────────────────
+  function renderMap() {
+    unmount();
+    Buddy.watch(false);
+    root.innerHTML = '';
+    const n = LEVELS.length, stepY = 112;
+    const pos = (i) => [150 + 100 * Math.sin(i * 1.05), 62 + i * stepY];
+    const H = 62 + (n - 1) * stepY + 90;
+    const total = Object.keys(st.stars).reduce((a, k) => a + (st.stars[k] || 0), 0);
+    const pts = LEVELS.map((_, i) => pos(i));
+    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < n; i++) {
+      const my = (pts[i - 1][1] + pts[i][1]) / 2;
+      d += ` C${pts[i - 1][0]} ${my} ${pts[i][0]} ${my} ${pts[i][0]} ${pts[i][1]}`;
+    }
+    const s = el(`<section class="screen">
+      ${topbar('مرحله‌ها')}
+      <div class="pad map-wrap">
+        <p class="lead">⭐ ${fa(total)} ستاره از ${fa(n * 3)}</p>
+        <div class="map" style="height:${H}px">
+          <svg viewBox="0 0 300 ${H}" preserveAspectRatio="none">
+            <path d="${d}" fill="none" stroke="#d9cfb4" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 22"/>
+          </svg>
+          ${LEVELS.map((_, i) => {
+            const stars = st.stars[i] || 0;
+            const state = stars ? 'done' : i === st.max ? 'current' : i < st.max ? 'done' : 'locked';
+            return `<button class="node ${state}" data-i="${i}" style="left:${pts[i][0]}px;top:${pts[i][1]}px">
+              ${state === 'locked' ? '🔒' : fa(i + 1)}
+              ${stars ? `<span class="st">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` : ''}
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    </section>`);
+    s.querySelectorAll('.node').forEach((b) => {
+      b.onclick = () => {
+        const i = +b.dataset.i;
+        if (i > st.max) { Sound.soft(); toast('اول مرحله‌های قبلی را تمام کنید'); return; }
+        Sound.good();
+        if (i !== st.level || !st.found.length) openLevel(i);
+        render();
+      };
+    });
+    root.appendChild(s);
+    const cur = s.querySelector('.node.current') || s.querySelector(`.node[data-i="${st.level}"]`);
+    if (cur) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 50);
   }
 
   App.games.words = { mount, unmount, _levels: LEVELS };

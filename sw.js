@@ -1,10 +1,12 @@
 /* Offline support: the app keeps working without internet once opened.
  * When you change any file, bump VERSION so phones pick up the new copy. */
-const VERSION = 'bagh-yad-v1';
+const VERSION = 'bagh-yad-v2';
 const CORE = [
   './',
   './index.html',
   './css/app.css',
+  './fonts/vazirmatn.woff2',
+  './fonts/lalezar.ttf',
   './js/config.js',
   './js/app.js',
   './js/sudoku.js',
