@@ -1,15 +1,43 @@
 /* سودوکو — new puzzle every time, Persian digits, gentle mistakes, saved progress,
- * a quiet clock, stars, and live reactions when a row, column or box is finished. */
+ * a quiet clock, stars, and live reactions when a row, column or box is finished.
+ * Pencil notes for the harder boards, and one daily puzzle that is the same for
+ * everyone (it is made from the date), so times can be compared. */
 (function () {
   'use strict';
-  const { el, fa, clock, sp, store, shuffle, Sound, FX, Buddy, Progress, reward, topbar, toast, pkey } = App.util;
+  const { el, fa, clock, sp, store, Sound, FX, Buddy, Progress, reward, topbar, toast, pkey, dayKey } = App.util;
 
   const LEVELS = {
-    tiny:   { N: 6, br: 2, bc: 3, givens: 22, label: 'خیلی آسان', note: 'جدول کوچک ۶ در ۶ — برای شروع', c: '#2a9d6a', n: '۱' },
-    easy:   { N: 9, br: 3, bc: 3, givens: 45, label: 'آسان',      note: 'جدول ۹ در ۹', c: '#12a19a', n: '۲' },
-    medium: { N: 9, br: 3, bc: 3, givens: 36, label: 'متوسط',     note: 'جدول ۹ در ۹', c: '#e99a23', n: '۳' },
-    hard:   { N: 9, br: 3, bc: 3, givens: 29, label: 'سخت',       note: 'جدول ۹ در ۹ — برای حرفه‌ای‌ها', c: '#d3405c', n: '۴' },
+    tiny:   { N: 6, br: 2, bc: 3, givens: 22, label: 'خیلی آسان', note: 'جدول کوچک ۶ در ۶ — برای شروع', c: '#3fe08a', n: '۱' },
+    easy:   { N: 9, br: 3, bc: 3, givens: 45, label: 'آسان',      note: 'جدول ۹ در ۹', c: '#4fe3ff', n: '۲' },
+    medium: { N: 9, br: 3, bc: 3, givens: 36, label: 'متوسط',     note: 'جدول ۹ در ۹', c: '#ffd93b', n: '۳' },
+    hard:   { N: 9, br: 3, bc: 3, givens: 29, label: 'سخت',       note: 'جدول ۹ در ۹ — برای حرفه‌ای‌ها', c: '#ff4d6a', n: '۴' },
+    expert: { N: 9, br: 3, bc: 3, givens: 24, label: 'خیلی سخت',  note: 'جدول ۹ در ۹ — بدون یادداشت نمی‌شود', c: '#9a6bff', n: '۵' },
   };
+  const DAILY_LEVEL = 'medium';
+
+  // A random-number maker that always gives the same numbers for the same seed.
+  function seeded(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function mix(a, rnd) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  // "2026-12-30" -> a number, the same on every phone
+  function seedOf(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
 
   // ── Puzzle generator ───────────────────────────────────────
   function canPlace(g, N, br, bc, r, c, v) {
@@ -23,15 +51,15 @@
     return true;
   }
 
-  function fillGrid(g, N, br, bc) {
+  function fillGrid(g, N, br, bc, rnd) {
     const idx = g.indexOf(0);
     if (idx < 0) return true;
     const r = Math.floor(idx / N), c = idx % N;
-    const vals = shuffle(Array.from({ length: N }, (_, i) => i + 1));
+    const vals = mix(Array.from({ length: N }, (_, i) => i + 1), rnd);
     for (const v of vals) {
       if (canPlace(g, N, br, bc, r, c, v)) {
         g[idx] = v;
-        if (fillGrid(g, N, br, bc)) return true;
+        if (fillGrid(g, N, br, bc, rnd)) return true;
         g[idx] = 0;
       }
     }
@@ -63,27 +91,29 @@
     return count;
   }
 
-  function generate(level) {
+  // With a seed the same puzzle comes out every time (the daily one); without, a new one.
+  function generate(level, seed) {
     const L = LEVELS[level];
     const { N, br, bc } = L;
+    const rnd = seed == null ? Math.random : seeded(seed);
     const sol = new Array(N * N).fill(0);
-    fillGrid(sol, N, br, bc);
+    fillGrid(sol, N, br, bc, rnd);
     const puz = sol.slice();
     let filled = N * N;
-    for (const i of shuffle([...Array(N * N).keys()])) {
+    for (const i of mix([...Array(N * N).keys()], rnd)) {
       if (filled <= L.givens) break;
       const keep = puz[i];
       puz[i] = 0;
       if (countSolutions(puz, N, br, bc, 2) !== 1) puz[i] = keep;
       else filled--;
     }
-    return { level, N, br, bc, sol, puz, cur: puz.slice(), done: false, secs: 0, hints: 0, mistakes: 0 };
+    return { level, N, br, bc, sol, puz, cur: puz.slice(), notes: {}, done: false, secs: 0, hints: 0, mistakes: 0 };
   }
 
   // ── Screen ─────────────────────────────────────────────────
   let root = null, st = null, sel = -1, undo = [], cellEls = [], padBtns = [];
   let leftEl = null, clockEl = null, barEl = null, keyHandler = null, ticker = null;
-  let streak = 0, almostSaid = false, emptyAtStart = 0;
+  let streak = 0, almostSaid = false, emptyAtStart = 0, noteMode = false;
 
   const save = () => store.set(pkey('sudoku'), st);
   const leftCount = () => { let n = 0; for (let i = 0; i < st.cur.length; i++) if (st.cur[i] !== st.sol[i]) n++; return n; };
@@ -110,6 +140,8 @@
     const saved = store.get(pkey('sudoku'), null);
     const canContinue = saved && !saved.done && LEVELS[saved.level];
     const solved = store.get(pkey('sudoku-solved'), 0);
+    const daily = store.get(pkey('sudoku-daily'), null);
+    const dailyDone = !!daily && daily.date === dayKey();
     const s = el(`<section class="screen">
       ${topbar('سودوکو')}
       <div class="pad">
@@ -117,8 +149,13 @@
         <div class="opts">
           ${canContinue ? `<button class="opt cont" style="--i:0">
             <span class="lv">▶</span>
-            <span class="opt-text"><b>ادامه‌ی بازی قبلی</b><small>${LEVELS[saved.level].label} — ${clock(saved.secs || 0)}</small></span>
+            <span class="opt-text"><b>ادامه‌ی بازی قبلی</b><small>${saved.daily ? 'سودوکوی روز' : LEVELS[saved.level].label} — ${clock(saved.secs || 0)}</small></span>
           </button>` : ''}
+          <button class="opt daily" style="--i:0">
+            <span class="lv">📅</span>
+            <span class="opt-text"><b>سودوکوی روز</b><small>${dailyDone ? 'فردا یک جدول تازه می‌آید' : 'امروز برای همه یک جدول؛ کی زودتر حل می‌کنه؟'}</small></span>
+            ${dailyDone ? `<span class="rec">✓ امروز<b>${clock(daily.secs)}</b></span>` : ''}
+          </button>
           ${Object.keys(LEVELS).map((k, i) => {
             const best = Progress.best('sudoku:' + k);
             return `<button class="opt" data-level="${k}" style="--i:${i + 1};--c:${LEVELS[k].c}">
@@ -141,14 +178,22 @@
     s.querySelectorAll('[data-level]').forEach((b) => {
       b.onclick = () => { Sound.tap(); startNew(b.dataset.level); };
     });
+    s.querySelector('.daily').onclick = () => {
+      Sound.tap();
+      if (dailyDone) return toast('سودوکوی امروز حل شده؛ فردا دوباره 😉');
+      if (canContinue && saved.daily === dayKey()) { st = saved; return renderGame(false); }
+      startNew(DAILY_LEVEL, dayKey());
+    };
     root.appendChild(s);
   }
 
-  function startNew(level) {
+  // `date` makes it the daily puzzle of that day.
+  function startNew(level, date) {
     unmount();
     root.innerHTML = `<section class="screen">${topbar('سودوکو')}<div class="pad"><p class="busy">در حال ساختن یک جدول تازه…</p></div></section>`;
     setTimeout(() => {
-      st = generate(level);
+      st = generate(level, date ? seedOf('sudoku ' + date) : null);
+      if (date) st.daily = date;
       save();
       renderGame(true);
     }, 60);
@@ -169,14 +214,14 @@
     unmount();
     root.innerHTML = '';
     const { N, br, bc } = st;
-    st.secs = st.secs || 0; st.hints = st.hints || 0; st.mistakes = st.mistakes || 0;
-    sel = -1; undo = []; streak = 0; almostSaid = false;
+    st.secs = st.secs || 0; st.hints = st.hints || 0; st.mistakes = st.mistakes || 0; st.notes = st.notes || {};
+    sel = -1; undo = []; streak = 0; almostSaid = false; noteMode = false;
     emptyAtStart = st.puz.filter((v) => !v).length;
     const s = el(`<section class="screen sudoku">
       ${topbar('سودوکو', '<button class="chip new-game">جدول جدید</button>')}
       <div class="pad">
         <div class="statbar">
-          <span>${LEVELS[st.level].label}</span>
+          <span>${st.daily ? 'سودوکوی روز' : LEVELS[st.level].label}</span>
           <span class="clock">⏱ <b>${clock(st.secs)}</b></span>
           <span class="left"></span>
         </div>
@@ -188,6 +233,7 @@
         </div>
         <div class="tools">
           <button class="tool undo">↶ برگشت</button>
+          <button class="tool note">✏️ یادداشت</button>
           <button class="tool hint">💡 راهنما</button>
         </div>
       </div>
@@ -231,6 +277,17 @@
     s.querySelector('.erase').onclick = () => setVal(0);
     s.querySelector('.undo').onclick = doUndo;
     s.querySelector('.hint').onclick = hint;
+    const noteBtn = s.querySelector('.note');
+    noteBtn.onclick = () => {
+      noteMode = !noteMode;
+      noteBtn.classList.toggle('primary', noteMode);
+      s.querySelector('.sd-pad').classList.toggle('notes', noteMode);
+      Sound.tap();
+      if (noteMode && !store.get('sudoku-note-tip', false)) {
+        store.set('sudoku-note-tip', true);
+        toast('عددهای احتمالی را کوچک در خانه بنویس');
+      }
+    };
     s.querySelector('.new-game').onclick = () => { Sound.tap(); renderMenu(); };
 
     keyHandler = (e) => {
@@ -263,7 +320,12 @@
       const c = cellEls[i];
       const r = Math.floor(i / N), col = i % N;
       const v = cur[i];
-      c.textContent = v ? fa(v) : '';
+      const marks = !v && st.notes[i];
+      if (marks) {
+        let html = '';
+        for (let k = 1; k <= N; k++) html += `<b>${marks & (1 << k) ? fa(k) : ''}</b>`;
+        c.innerHTML = `<span class="sd-notes">${html}</span>`;
+      } else c.textContent = v ? fa(v) : '';
       let cls = 'sd-cell';
       if (puz[i]) cls += ' given';
       else if (v && v !== sol[i]) cls += ' wrong';
@@ -337,10 +399,22 @@
   function setVal(v) {
     if (sel < 0) { toast('اول یک خانه‌ی خالی را لمس کنید'); return; }
     if (st.puz[sel]) { toast('این عدد از اول در جدول بوده'); return; }
-    if (st.cur[sel] === v) return;
-    undo.push([sel, st.cur[sel]]);
+    // Pencil mode: small maybe-numbers in an empty cell; they are never right or wrong.
+    if (noteMode && v && st.cur[sel] !== st.sol[sel]) {
+      undo.push([sel, st.cur[sel], st.notes[sel] || 0]);
+      st.cur[sel] = 0;
+      st.notes[sel] = (st.notes[sel] || 0) ^ (1 << v);
+      Sound.tap();
+      save();
+      paint();
+      return;
+    }
+    if (st.cur[sel] === v && !(v === 0 && st.notes[sel])) return;
+    undo.push([sel, st.cur[sel], st.notes[sel] || 0]);
     st.cur[sel] = v;
+    if (v === 0) delete st.notes[sel];
     const right = v && v === st.sol[sel];
+    if (right) clearNotes(sel, v);
     if (v && !right) {
       st.mistakes++;
       streak = 0;
@@ -358,10 +432,17 @@
     checkWin();
   }
 
+  // A number that has found its place is rubbed out of the notes around it.
+  function clearNotes(i, v) {
+    delete st.notes[i];
+    unitsOf(i).forEach((u) => u.forEach((k) => { if (st.notes[k]) st.notes[k] &= ~(1 << v); }));
+  }
+
   function doUndo() {
     const last = undo.pop();
     if (!last) { toast('چیزی برای برگشت نیست'); return; }
     st.cur[last[0]] = last[1];
+    if (last[2]) st.notes[last[0]] = last[2]; else delete st.notes[last[0]];
     sel = last[0];
     Sound.tap();
     save();
@@ -376,8 +457,9 @@
       if (!open.length) return;
       i = open[Math.floor(Math.random() * open.length)];
     }
-    undo.push([i, st.cur[i]]);
+    undo.push([i, st.cur[i], st.notes[i] || 0]);
     st.cur[i] = st.sol[i];
+    clearNotes(i, st.sol[i]);
     st.hints++;
     sel = i;
     save();
@@ -395,15 +477,19 @@
     store.set(pkey('sudoku-solved'), store.get(pkey('sudoku-solved'), 0) + 1);
     const level = st.level, L = LEVELS[level];
     const stars = st.hints === 0 && st.mistakes <= 2 ? 3 : st.hints <= 2 && st.mistakes <= 6 ? 2 : 1;
-    const record = Progress.record('sudoku:' + level, st.secs, true);
+    const daily = st.daily && st.daily === dayKey();
+    const record = Progress.record('sudoku:' + (daily ? 'daily' : level), st.secs, true);
+    if (daily) store.set(pkey('sudoku-daily'), { date: st.daily, secs: st.secs, stars });
     // A golden wave across the whole board.
     cellEls.forEach((c, k) => { c.style.setProperty('--k', (k % st.N) + Math.floor(k / st.N)); flash(k, 'wave', 1400); });
     reward({
       game: 'sudoku', stars, record,
       stats: [['زمان', clock(st.secs), true], ['اشتباه', fa(st.mistakes)], ['راهنما', fa(st.hints)]],
-      share: sp(`یک سودوکوی «${L.label}» را در ${clock(st.secs)} حل کردم!`, `با هم یک سودوکوی «${L.label}» را در ${clock(st.secs)} حل کردیم!`),
-      nextLabel: 'جدول بعدی',
-      onNext: () => startNew(level),
+      share: daily
+        ? sp(`سودوکوی امروز را در ${clock(st.secs)} حل کردم! تو چند دقیقه‌ای حلش می‌کنی؟`, `سودوکوی امروز را با هم در ${clock(st.secs)} حل کردیم! تو چند دقیقه‌ای حلش می‌کنی؟`)
+        : sp(`یک سودوکوی «${L.label}» را در ${clock(st.secs)} حل کردم!`, `با هم یک سودوکوی «${L.label}» را در ${clock(st.secs)} حل کردیم!`),
+      nextLabel: daily ? 'یک جدول دیگر' : 'جدول بعدی',
+      onNext: () => (daily ? renderMenu() : startNew(level)),
     });
   }
 

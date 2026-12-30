@@ -1,0 +1,137 @@
+/* بلوک‌چین — the block puzzle */
+.bk, .bk-drag, .bk-how {
+  --bk1: var(--pink); --bk1d: var(--pink-d);
+  --bk2: var(--cyan); --bk2d: var(--cyan-d);
+  --bk3: var(--lime); --bk3d: var(--lime-d);
+  --bk4: var(--yellow); --bk4d: var(--yellow-d);
+  --bk5: var(--orange); --bk5d: var(--orange-d);
+  --bk6: var(--purple); --bk6d: var(--purple-d);
+  --bk7: var(--red); --bk7d: var(--red-d);
+}
+.bk { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+.bk .pad { gap: 10px; align-items: center; }
+.bk .pad > * { width: 100%; }
+.bk-seg { padding: 4px; }
+.bk-seg button { min-height: 40px; font-size: 0.92rem; }
+
+/* score */
+.bk-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; direction: rtl; }
+.bk-score { text-align: center; }
+.bk-score b {
+  display: inline-block; font-family: var(--display); font-weight: 400; font-size: 3rem; line-height: 1; color: #fff;
+  text-shadow: 0 4px 0 var(--purple-d), 0 0 26px rgba(154, 107, 255, 0.75);
+}
+.bk-score.bump b { animation: bkBump 0.36s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.bk-best { justify-self: start; font-size: 0.85rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.bk-best b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; color: var(--yellow); }
+.bk-combo { justify-self: end; font-size: 0.8rem; font-weight: 800; color: var(--dark); white-space: nowrap; padding: 4px 12px; border-radius: 999px; background: var(--pink); box-shadow: 0 3px 0 var(--pink-d); opacity: 0; transform: scale(0.6); transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.bk-combo.on { opacity: 1; transform: none; }
+.bk-combo b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+
+/* the board */
+.bk .bk-board {
+  position: relative; direction: ltr; width: var(--size, 340px); height: var(--size, 340px); flex: none;
+  padding: 7px; border-radius: 22px; background: #120c33; border: 3px solid var(--purple);
+  box-shadow: 0 7px 0 var(--purple-d), 0 0 44px -6px rgba(154, 107, 255, 0.85), inset 0 0 0 2px rgba(255, 255, 255, 0.05);
+  touch-action: none; transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.bk-board.tight { border-color: var(--orange); box-shadow: 0 7px 0 var(--orange-d), 0 0 44px -6px rgba(255, 138, 61, 0.9); }
+.bk-board.shake { animation: bkShake 0.34s ease; }
+.bk-board.over .bk-grid { filter: saturate(0.35) brightness(0.6); transition: filter 0.5s ease; }
+.bk-grid { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); gap: 3px; width: 100%; height: 100%; }
+.bk-cell { position: relative; border-radius: 22%; background: rgba(255, 255, 255, 0.055); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.045); }
+
+/* one block: bright face, dark outline, a shine on top and a darker foot */
+.bk-cell.on, .bk-mini i, .bk-drag i {
+  background: var(--b); border: 2.5px solid var(--dark);
+  box-shadow: inset 0 -5px 0 var(--bd), inset 0 4px 0 rgba(255, 255, 255, 0.5);
+}
+.bk-cell.on::after, .bk-mini i::after, .bk-drag i::after {
+  content: ''; position: absolute; top: 16%; left: 16%; width: 30%; height: 18%; border-radius: 99px; background: rgba(255, 255, 255, 0.75);
+}
+.c1 { --b: var(--bk1); --bd: var(--bk1d); } .c2 { --b: var(--bk2); --bd: var(--bk2d); } .c3 { --b: var(--bk3); --bd: var(--bk3d); }
+.c4 { --b: var(--bk4); --bd: var(--bk4d); } .c5 { --b: var(--bk5); --bd: var(--bk5d); } .c6 { --b: var(--bk6); --bd: var(--bk6d); }
+.c7 { --b: var(--bk7); --bd: var(--bk7d); }
+
+.bk-cell.land { animation: bkLand 0.26s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.bk-cell.burst { z-index: 2; animation: bkBurst 0.42s cubic-bezier(0.5, 0, 0.8, 0.4) both; animation-delay: calc(var(--k, 0) * 28ms); }
+/* where the piece in the hand would land, and the lines it would finish */
+.bk-cell.ghost { background: var(--g); opacity: 0.5; box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.85); }
+.bk-cell.will { animation: bkWill 0.5s ease-in-out infinite alternate; }
+.bk-cell.will.on { filter: brightness(1.35); }
+
+/* the words that jump out of a burst */
+.bk-banner { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; white-space: nowrap; opacity: 0; direction: rtl; }
+.bk-banner.on { animation: bkBanner 1.05s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.bk-banner.on.stay { animation: bkBannerStay 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.bk-banner b, .bk-banner span, .bk-banner em { display: block; font-family: var(--display); font-weight: 400; font-style: normal; line-height: 1.05; paint-order: stroke fill; -webkit-text-stroke: 7px var(--dark); }
+.bk-banner b { font-size: 2.5rem; color: var(--yellow); }
+.bk-banner span { font-size: 2rem; color: #fff; direction: ltr; }
+.bk-banner em { font-size: 1.25rem; color: var(--pink); }
+
+/* the three pieces waiting */
+.bk-tray { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; direction: ltr; max-width: var(--size, 340px); }
+.bk-slot {
+  height: 112px; border-radius: 20px; border: 2px solid var(--line); background: var(--card); box-shadow: 0 4px 0 var(--edge);
+  display: flex; align-items: center; justify-content: center; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.bk-slot.empty { opacity: 0.35; box-shadow: none; }
+.bk-slot.in .bk-mini { animation: bkIn 0.34s cubic-bezier(0.2, 1.5, 0.4, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.bk-slot.spin .bk-mini { animation: bkSpin 0.26s ease-out; }
+.bk-slot.lifted .bk-mini { opacity: 0.18; }
+.bk-slot.stuck .bk-mini { opacity: 0.45; filter: saturate(0.4); }
+.bk-mini { position: relative; display: block; flex: none; }
+.bk-mini i { position: absolute; width: var(--m); height: var(--m); border-radius: 24%; border-width: 2px; box-shadow: inset 0 -3px 0 var(--bd), inset 0 2.5px 0 rgba(255, 255, 255, 0.5); }
+
+/* the piece in the hand */
+.bk-drag { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; will-change: transform; direction: ltr; filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.5)); }
+.bk-drag i { position: absolute; border-radius: 22%; }
+.bk-drag.back { transition: transform 0.18s ease-in; transform-origin: center; }
+
+.bk-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: var(--size, 340px); min-height: 40px; }
+.bk-rot { font-size: 0.88rem; font-weight: 700; color: var(--muted); }
+.bk-rot b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; color: var(--cyan); }
+.bk-rot i { font-style: normal; opacity: 0.5; margin: 0 4px; }
+.bk-rot.none b { color: var(--red); }
+.bk-end { min-height: 38px; font-size: 0.82rem; }
+.bk-tip { text-align: center; font-size: 0.85rem; color: var(--muted); min-height: 0; }
+.bk-tip:empty { display: none; }
+
+/* the how-to sheet */
+.bk-how .bk-how-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); font-size: 0.95rem; }
+.bk-how .bk-how-row > span:last-child { flex: 1; }
+.bk-how .bk-how-row b { color: var(--yellow); }
+.bk-how .bk-mini, .bk-how-line, .bk-how-x { flex: none; width: 52px; display: flex; justify-content: center; direction: ltr; }
+.bk-how .bk-mini { width: auto; min-width: 52px; }
+.bk-how-line { gap: 1px; }
+.bk-how-line i { width: 8px; height: 8px; border-radius: 2px; background: var(--lime); box-shadow: 0 0 8px var(--lime); }
+.bk-how-x { font-family: var(--display); font-size: 1.5rem; color: var(--pink); }
+
+@keyframes bkBump { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes bkLand { 0% { transform: scale(1.18); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+@keyframes bkBurst {
+  0% { transform: scale(1); filter: brightness(1); opacity: 1; }
+  35% { transform: scale(1.22); filter: brightness(2.4) saturate(0.3); opacity: 1; }
+  100% { transform: scale(0) rotate(40deg); filter: brightness(2); opacity: 0; }
+}
+@keyframes bkWill { from { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.2); } to { box-shadow: inset 0 0 0 2.5px #fff, 0 0 14px rgba(255, 255, 255, 0.85); } }
+@keyframes bkShake { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 3px) rotate(-0.6deg); } 45% { transform: translate(5px, -3px) rotate(0.6deg); } 70% { transform: translate(-3px, 2px); } }
+@keyframes bkBanner {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-8deg); }
+  22% { opacity: 1; transform: translate(-50%, -50%) scale(1.12) rotate(-4deg); }
+  70% { opacity: 1; transform: translate(-50%, -62%) scale(1) rotate(-4deg); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scale(0.9) rotate(-4deg); }
+}
+@keyframes bkBannerStay { from { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-8deg); } to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); } }
+@keyframes bkIn { from { opacity: 0; transform: scale(0.3) translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes bkSpin { from { transform: rotate(-90deg) scale(0.85); } to { transform: none; } }
+
+@media (max-height: 700px) {
+  .bk .pad { gap: 7px; padding-top: 8px; }
+  .bk-score b { font-size: 2.3rem; }
+  .bk-slot { height: 92px; }
+  .bk-seg button { min-height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk-board.shake, .bk-cell.will { animation: none; }
+}

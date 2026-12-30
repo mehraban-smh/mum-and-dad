@@ -1,12 +1,19 @@
-/* باغ یاد — core: storage, sounds, effects, voice notes, the talking companion,
- * stars and daily goals, players, home screen, win screen, sending messages. */
+/* دوپامین — core: storage, sounds, speech, effects, voice notes, the mascot,
+ * stars and the daily dose, players, home screen, win screen, sending messages. */
 (function () {
   'use strict';
 
   const C = window.APP_CONFIG || {};
-  const PLACEHOLDER = 'media/placeholder.svg';
-  const GAMES = ['sudoku', 'words', 'memory'];
-  const GOALS = GAMES.concat('fit');          // today's goal: one round of each game, and some exercise
+  const GAMES = ['sudoku', 'words', 'blocks', 'arcade', 'guess'];
+  // Today's dose: four different kinds of activity (any four of these five).
+  const CATS = [
+    { key: 'mind', label: 'ذهن', icon: '🧠', games: ['sudoku', 'blocks', 'arcade'] },
+    { key: 'word', label: 'واژه', icon: '🔤', games: ['words', 'guess'] },
+    { key: 'english', label: 'انگلیسی', icon: '💬', games: ['english'] },
+    { key: 'farsi', label: 'فارسی', icon: '✍️', games: ['farsi'] },
+    { key: 'fit', label: 'ورزش', icon: '💪', games: ['fit'] },
+  ];
+  const DOSE = 4;
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Small helpers ──────────────────────────────────────────
@@ -101,8 +108,52 @@
     win() { [0, 2, 4, 5, 4, 5, 7].forEach((n, i) => this.note(n, { delay: i * 0.11, dur: 0.5 })); },
   };
 
+  // ── Speech: the phone's own voice reads English aloud ──────
+  // (iPhones have no Persian voice, so Persian audio comes from recordings instead.)
+  const Speech = {
+    voices: [],
+    ok: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
+    init() {
+      if (!this.ok) return;
+      const load = () => { try { this.voices = window.speechSynthesis.getVoices() || []; } catch (e) { /* none */ } };
+      load();
+      if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', load);
+    },
+    voice(lang) {
+      const want = lang === 'en' ? ['en-gb', 'en-us', 'en'] : [String(lang).toLowerCase()];
+      for (const w of want) {
+        const list = this.voices.filter((v) => String(v.lang).toLowerCase().replace('_', '-').indexOf(w) === 0);
+        if (list.length) return list.find((v) => v.localService) || list[0];
+      }
+      return null;
+    },
+    has(lang) {
+      if (!this.ok) return false;
+      if (this.voice(lang)) return true;
+      return lang === 'en' && !this.voices.length;   // list not loaded yet: every phone has an English voice
+    },
+    // opts: lang ('en'), rate (0.9), onend. Returns false when this phone cannot say it.
+    say(text, o) {
+      o = o || {};
+      const lang = o.lang || 'en';
+      if (!this.has(lang)) return false;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(String(text));
+        const v = this.voice(lang);
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang === 'en' ? 'en-GB' : lang;
+        u.rate = o.rate || 0.9;
+        if (o.onend) { u.onend = o.onend; u.onerror = o.onend; }
+        this.last = u;   // keeps it alive until it has been spoken (an iPhone quirk)
+        window.speechSynthesis.speak(u);
+        return true;
+      } catch (e) { return false; }
+    },
+    stop() { try { if (this.ok) window.speechSynthesis.cancel(); } catch (e) { /* nothing playing */ } },
+  };
+
   // ── Effects: sparkles, hearts and confetti on a canvas ─────
-  const FX_COLORS = ['#eeb23e', '#12a19a', '#d3405c', '#f8d77b', '#3350b4', '#ffffff'];
+  const FX_COLORS = ['#ff4fd8', '#4fe3ff', '#b6ff3a', '#ffd93b', '#ff8a3d', '#ffffff'];
   const FX = {
     cv: null, c: null, parts: [], raf: 0, last: 0, dpr: 1,
     ensure() {
@@ -263,22 +314,53 @@
     });
     return [...out];
   }
-  // Your photo is checked once at start; until it is found, a placeholder is shown.
-  let photoSrc = PLACEHOLDER;
+  // ── The mascot: a brain on two feet (دوپا + مین) ───────────
+  const M_INK = '#160a33';
+  const mShoe = (t) => `<g transform="${t}"><path d="M26 -20C8 -24 -6 -14 -28 -6C-44 0 -50 12 -46 20L30 20C40 20 40 -10 26 -20Z" fill="#4fe3ff" stroke="${M_INK}" stroke-width="10" stroke-linejoin="round"/><path d="M-48 14L32 14L32 26C32 30 -44 30 -48 26Z" fill="#fff8e6" stroke="${M_INK}" stroke-width="8" stroke-linejoin="round"/><path d="M-20 -6l10 10M-6 -11l10 10" stroke="${M_INK}" stroke-width="6" stroke-linecap="round"/></g>`;
+  const mLeg = (d, c) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${M_INK}" stroke-width="44"/><path d="${d}" stroke="${c}" stroke-width="24"/></g>`;
+  const M_BRAIN = `<path d="M148 262C100 262 84 204 124 182C108 128 168 92 212 118C234 76 304 76 322 120C368 98 420 140 398 190C440 212 422 268 376 266C362 306 300 318 276 288C244 318 172 310 148 262Z" fill="#ff4fd8" stroke="${M_INK}" stroke-width="15" stroke-linejoin="round"/>
+    <g fill="none" stroke="#b81f98" stroke-width="12" stroke-linecap="round"><path d="M262 112C244 134 280 150 264 176"/><path d="M150 196C176 186 190 206 178 226"/><path d="M196 146C214 150 220 170 206 184"/><path d="M346 148C330 160 336 182 356 186"/><path d="M370 220C352 222 344 240 354 254"/></g>
+    <path d="M150 170C158 144 180 130 204 132" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".55"/>`;
+  const M_FACE = {
+    smile: `<g class="m-eyes"><g stroke="${M_INK}" stroke-width="8" fill="#fff"><circle cx="212" cy="222" r="22"/><circle cx="300" cy="222" r="22"/></g><circle cx="206" cy="226" r="10" fill="${M_INK}"/><circle cx="294" cy="226" r="10" fill="${M_INK}"/><circle cx="210" cy="221" r="3.5" fill="#fff"/><circle cx="298" cy="221" r="3.5" fill="#fff"/></g>
+      <path d="M228 264Q256 290 288 264" fill="none" stroke="${M_INK}" stroke-width="10" stroke-linecap="round"/>`,
+    happy: `<g fill="none" stroke="${M_INK}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M190 230Q212 202 234 230"/><path d="M278 230Q300 202 322 230"/></g>
+      <path d="M222 256Q256 304 294 256Z" fill="${M_INK}" stroke="${M_INK}" stroke-width="9" stroke-linejoin="round"/><path d="M240 277Q258 291 278 277Q260 268 240 277Z" fill="#ff7a9a"/>`,
+  };
+  // cls: '' (stands and bobs), 'run', 'cheer'. mood: 'smile' or 'happy'.
+  function mascot(cls, mood) {
+    return `<svg class="mascot ${cls || ''}" viewBox="70 66 400 420" aria-hidden="true">
+      <ellipse class="m-shadow" cx="250" cy="470" rx="126" ry="13" fill="#05020f" opacity=".55"/>
+      <g class="m-all">
+        <g class="m-leg m-leg-a">${mLeg('M300 300L352 366L404 394', '#ff9a3d')}${mShoe('translate(414 406) rotate(-38)')}</g>
+        <g class="m-leg m-leg-b">${mLeg('M214 304L166 364L180 428', '#ffb347')}${mShoe('translate(182 440)')}</g>
+        ${M_BRAIN}${M_FACE[mood] || M_FACE.smile}
+      </g>
+    </svg>`;
+  }
+  const logo = () => '<span class="logo"><span class="a">دوپا</span><span class="b">مین</span></span>';
+
+  // The face that talks: the mascot, until your own photo is added (checked once at start).
+  let photoSrc = null;
   function findPhoto() {
     if (!C.childPhoto) return;
     const probe = new Image();
     probe.onload = () => {
       photoSrc = C.childPhoto;
-      document.querySelectorAll('img.photo').forEach((i) => { i.src = photoSrc; });
+      document.querySelectorAll('span.photo').forEach((n) => {
+        const i = new Image();
+        i.className = n.className; i.alt = ''; i.draggable = false; i.src = photoSrc;
+        n.replaceWith(i);
+      });
     };
     probe.src = C.childPhoto;
   }
   function photo(cls) {
-    return `<img class="photo ${cls || ''}" src="${esc(photoSrc)}" alt="" draggable="false">`;
+    if (photoSrc) return `<img class="photo ${cls || ''}" src="${esc(photoSrc)}" alt="" draggable="false">`;
+    return `<span class="photo ${cls || ''}"><svg viewBox="72 60 376 276" aria-hidden="true">${M_BRAIN}${M_FACE.smile}</svg></span>`;
   }
 
-  // ── The companion: your photo "talks" during games ─────────
+  // ── The companion: pops in with a line during games ────────
   const Buddy = {
     node: null, hideTimer: null, idleTimer: null, lastAt: 0, lastTouch: Date.now(),
     lines(cat) {
@@ -341,7 +423,9 @@
       const d = store.get(pkey('day'), null);
       return d && d.date === dayKey() ? d : { date: dayKey(), done: {} };
     },
-    doneToday() { const d = this.day(); return GOALS.filter((g) => d.done[g]).length; },
+    // Which kinds of activity have been done today.
+    cats(d) { d = d || this.day(); return CATS.filter((c) => c.games.some((g) => d.done[g])); },
+    doneToday() { return Math.min(DOSE, this.cats().length); },
     streak() {
       const s = store.get(pkey('streak'), null);
       return s && dayGap(s.last, dayKey()) <= 1 ? s.count : 0;
@@ -349,7 +433,7 @@
     finish(game, stars) {
       store.set(pkey('stars'), this.stars() + stars);
       const d = this.day();
-      const before = GOALS.every((g) => d.done[g]);
+      const before = this.cats(d).length >= DOSE;
       d.done[game] = (d.done[game] || 0) + 1;
       store.set(pkey('day'), d);
       const s = store.get(pkey('streak'), null);
@@ -359,7 +443,7 @@
         count = gap === 0 ? s.count : gap === 1 ? s.count + 1 : 1;
       }
       store.set(pkey('streak'), { last: dayKey(), count });
-      return { dailyDone: !before && GOALS.every((g) => d.done[g]), streak: count };
+      return { dailyDone: !before && this.cats(d).length >= DOSE, streak: count };
     },
     best(key) { return store.get(pkey('rec:' + key), null); },
     // Saves the value if it is better; returns true only when an older record was beaten.
@@ -411,7 +495,7 @@
   // ── Shared UI pieces ───────────────────────────────────────
   const ICON = {
     home: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>',
-    go: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    go: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     star: '<path d="M12 1.8l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.6l-6.3 3.6 1.5-7.1L1.8 9.2 9 8.4z"/>',
   };
 
@@ -500,15 +584,15 @@
 
     const starHtml = [0, 1, 2].map((i) => `
       <span class="star ${i < stars ? 'on' : ''}" style="--i:${i}">
-        <svg viewBox="0 0 24 24" fill="#d9d3c0">${ICON.star}</svg>
-        <svg class="fill" viewBox="0 0 24 24" fill="#eeb23e" stroke="#c98d17" stroke-width="0.8" stroke-linejoin="round">${ICON.star}</svg>
+        <svg viewBox="0 0 24 24" fill="#3a2d7a" stroke="#160a33" stroke-width="1.2" stroke-linejoin="round">${ICON.star}</svg>
+        <svg class="fill" viewBox="0 0 24 24" fill="#ffd93b" stroke="#160a33" stroke-width="1.2" stroke-linejoin="round">${ICON.star}</svg>
       </span>`).join('');
     const stats = (opts.stats || []).map((s) =>
       `<div class="stat"><b class="${s[2] ? 'ltr' : ''}">${esc(s[1])}</b>${esc(s[0])}</div>`).join('');
 
     const o = el(`<div class="overlay">
       <div class="win">
-        <div class="win-top"><div class="rays"></div><div class="avatar">${photo()}</div></div>
+        <div class="win-top"><div class="rays"></div>${mascot('cheer', 'happy')}</div>
         <div class="stars">${starHtml}</div>
         <div class="win-body">
           <h2>${esc(text)}</h2>
@@ -541,7 +625,8 @@
   function renderWho(root) {
     const s = el(`<section class="screen who">
       <div class="who-head">
-        <div class="avatar">${photo()}</div>
+        ${mascot('', 'happy')}
+        ${logo()}
         <h1>کی بازی می‌کنه؟</h1>
       </div>
       <div class="who-list">
@@ -570,35 +655,48 @@
       (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   }
 
+  // Sticker art for the home tiles: thick dark outlines, flat bright fills.
+  const OUT = 'stroke="#160a33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
   const ART = {
-    sleep: `<svg class="art" viewBox="0 0 96 96">
-      <path d="M62 14a34 34 0 1 0 22 50 28 28 0 0 1-22-50z" fill="#fff3c4"/>
-      <path d="M62 14a34 34 0 1 0 22 50 28 28 0 0 1-22-50z" fill="none" stroke="#f1c75b" stroke-width="3"/>
-      <g fill="#fff"><path d="M74 24l2.2 5 5 2.2-5 2.2-2.2 5-2.2-5-5-2.2 5-2.2z"/><circle cx="86" cy="46" r="2.4"/><circle cx="60" cy="40" r="1.8"/></g>
-      <g fill="#f1c75b" font-size="15" font-weight="800"><text x="38" y="58">z</text><text x="48" y="48" font-size="11">z</text></g>
-    </svg>`,
     sudoku: `<svg class="art" viewBox="0 0 96 96"><g transform="rotate(-8 48 48)">
-      <rect x="9" y="9" width="78" height="78" rx="15" fill="#fff"/>
-      <path d="M35 11v74M61 11v74M11 35h74M11 61h74" stroke="#f3d39b" stroke-width="2.5"/>
+      <rect x="9" y="9" width="78" height="78" rx="15" fill="#fff" ${OUT}/>
+      <path d="M35 11v74M61 11v74M11 35h74M11 61h74" stroke="#160a33" stroke-opacity=".25" stroke-width="3"/>
       <g font-size="23" text-anchor="middle">
-        <text x="22" y="30" fill="#1c2b63">۵</text><text x="74" y="30" fill="#eeb23e">۷</text>
-        <text x="48" y="56" fill="#d3405c">۳</text>
-        <text x="22" y="82" fill="#12a19a">۱</text><text x="74" y="82" fill="#1c2b63">۹</text>
+        <text x="22" y="30" fill="#160a33">۵</text><text x="74" y="30" fill="#e0249f">۷</text>
+        <text x="48" y="56" fill="#7a48f0">۳</text>
+        <text x="22" y="82" fill="#1593b3">۱</text><text x="74" y="82" fill="#160a33">۹</text>
       </g></g></svg>`,
     words: `<svg class="art" viewBox="0 0 96 96">
-      <circle cx="48" cy="48" r="42" fill="#fff" fill-opacity=".2"/>
-      <circle cx="48" cy="48" r="42" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
-      <path d="M48 24 24 64h48" fill="none" stroke="#f8d77b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-      <g font-size="21" text-anchor="middle">
-        <circle cx="48" cy="24" r="16" fill="#fff"/><text x="48" y="32" fill="#0b7f7b">ی</text>
-        <circle cx="24" cy="64" r="16" fill="#fff"/><text x="24" y="72" fill="#0b7f7b">ا</text>
-        <circle cx="72" cy="64" r="16" fill="#fdefc9"/><text x="72" y="72" fill="#a8700a">د</text>
+      <path d="M48 26 24 66h48z" fill="none" stroke="#160a33" stroke-width="7" stroke-linejoin="round"/>
+      <g font-size="21" text-anchor="middle" fill="#160a33">
+        <circle cx="48" cy="26" r="17" fill="#fff" ${OUT}/><text x="48" y="34">ی</text>
+        <circle cx="24" cy="66" r="17" fill="#fff" ${OUT}/><text x="24" y="74">ا</text>
+        <circle cx="72" cy="66" r="17" fill="#ffd93b" ${OUT}/><text x="72" y="74">د</text>
       </g></svg>`,
-    memory: `<svg class="art" viewBox="0 0 96 96">
-      <g transform="rotate(-13 34 52)"><rect x="10" y="20" width="46" height="62" rx="10" fill="#1c2b63" stroke="#eeb23e" stroke-width="3"/>
-        <path d="M33 37l4.5 9.5L47 51l-9.5 4.5L33 65l-4.5-9.5L19 51l9.500-4.500z" fill="#eeb23e"/></g>
-      <g transform="rotate(9 64 48)"><rect x="42" y="14" width="46" height="62" rx="10" fill="#fff"/>
-        <text x="65" y="56" font-size="30" text-anchor="middle">🌹</text></g></svg>`,
+    blocks: `<svg class="art" viewBox="0 0 96 96"><g transform="rotate(-9 48 48)">
+      <g fill="#4fe3ff" ${OUT}><rect x="8" y="10" width="26" height="26" rx="7"/><rect x="8" y="36" width="26" height="26" rx="7"/><rect x="8" y="62" width="26" height="26" rx="7"/><rect x="34" y="62" width="26" height="26" rx="7"/></g>
+      <g fill="#ffd93b" ${OUT}><rect x="40" y="8" width="24" height="24" rx="7"/><rect x="64" y="8" width="24" height="24" rx="7"/><rect x="40" y="32" width="24" height="24" rx="7"/><rect x="64" y="32" width="24" height="24" rx="7"/></g>
+      <g fill="#fff" fill-opacity=".55"><rect x="13" y="14" width="13" height="5" rx="2.500"/><rect x="45" y="12" width="12" height="5" rx="2.500"/></g></g></svg>`,
+    arcade: `<svg class="art" viewBox="0 0 96 96">
+      <rect x="39" y="6" width="18" height="14" rx="4" fill="#160a33"/>
+      <path d="M75 25l7-7" stroke="#160a33" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="48" cy="54" r="35" fill="#fff" ${OUT}/>
+      <path d="M54 28 33 58h14l-6 23 23-32H50z" fill="#ff4fd8" ${OUT}/></svg>`,
+    guess: `<svg class="art" viewBox="0 0 96 96"><g transform="rotate(-7 48 48)" font-size="23" text-anchor="middle" fill="#160a33">
+      <rect x="3" y="28" width="28" height="36" rx="8" fill="#b6ff3a" ${OUT}/><text x="17" y="55">ب</text>
+      <rect x="34" y="28" width="28" height="36" rx="8" fill="#fff" ${OUT}/><text x="48" y="55">ا</text>
+      <rect x="65" y="28" width="28" height="36" rx="8" fill="#ff8a3d" ${OUT}/><text x="79" y="55">ر</text>
+      </g></svg>`,
+    english: `<svg class="art" viewBox="0 0 96 96">
+      <path d="M16 12h64a10 10 0 0 1 10 10v36a10 10 0 0 1-10 10H48L28 86V68H16A10 10 0 0 1 6 58V22a10 10 0 0 1 10-10z" fill="#fff" ${OUT}/>
+      <text x="48" y="51" font-size="29" text-anchor="middle" fill="#160a33" direction="ltr" style="font-family:'Arial Black',Arial,sans-serif;font-weight:900">Hi!</text></svg>`,
+    farsi: `<svg class="art" viewBox="0 0 96 96">
+      <g transform="rotate(-7 40 50)"><rect x="8" y="12" width="60" height="74" rx="11" fill="#fff" ${OUT}/>
+        <text x="38" y="62" font-size="36" text-anchor="middle" fill="#160a33">آب</text></g>
+      <g transform="rotate(36 72 46)"><rect x="64" y="10" width="16" height="52" fill="#ffd93b" ${OUT}/><path d="M64 62h16l-8 17z" fill="#ffe9c9" ${OUT}/><rect x="64" y="6" width="16" height="12" rx="4" fill="#4fe3ff" ${OUT}/></g></svg>`,
+    sleep: `<svg class="art" viewBox="0 0 96 96">
+      <path d="M62 14a34 34 0 1 0 22 50 28 28 0 0 1-22-50z" fill="#ffe873" ${OUT}/>
+      <g fill="#fff"><path d="M74 24l2.200 5 5 2.200-5 2.200-2.200 5-2.200-5-5-2.200 5-2.200z"/><circle cx="86" cy="46" r="2.400"/><circle cx="60" cy="40" r="1.800"/></g></svg>`,
   };
 
   function renderHome(root) {
@@ -608,28 +706,68 @@
     const big = document.documentElement.classList.contains('big');
     const showInstall = isIOS() && !isStandalone() && !store.get('hideInstall', false);
     const day = Progress.day();
-    const done = Progress.doneToday();
+    const cats = Progress.cats(day).map((c) => c.key);
+    const liveCats = CATS.filter((c) => c.games.some((g) => App.games[g]));      // only the kinds this version has
+    const done = Math.min(DOSE, cats.length);
+    const full = done >= DOSE;
     const streak = Progress.streak();
     const occ = occasion();
     const wordsState = store.get(pkey('words'), null);
     const solved = store.get(pkey('sudoku-solved'), 0);
-    const NAMES = { sudoku: 'سودوکو', words: 'واژه‌چین', memory: 'جفت‌ها', fit: 'ورزش' };
-    const all = GOALS.length;
     const fit = App.fit ? App.fit.today() : { mins: 0 };
     const walking = App.fit && App.fit.walking();
     const night = !walking && App.sleep && App.sleep.night() && !App.sleep.calmToday();   // late: offer the sleep section first
+    const seen = store.get('seen', {});
+    // How far this player has come in a section, when the section can tell (never let a tile break the home screen).
+    const ask = (name, fn) => {
+      try { const g = App.games[name]; return g && g[fn] ? g[fn]() : null; } catch (e) { return null; }
+    };
+    const bl = ask('blocks', 'stats');
+    const en = ask('english', 'stats');
+    const fs = ask('farsi', 'stats');
+    const gs = ask('guess', 'stats');
+
+    const groups = [
+      ['بازی و فکر', [
+        { go: 'guess', name: 'واژه‌ی روز', sub: gs && gs.sub ? gs.sub : 'هر روز یک واژه‌ی تازه', art: ART.guess, fresh: true },
+        { go: 'blocks', name: 'بلوک‌چین', sub: bl && bl.sub ? bl.sub : 'بچین، پُر کن، بترکون', art: ART.blocks, fresh: true },
+        { go: 'arcade', name: 'زمین بازی', sub: 'شش بازی تند و تیز', art: ART.arcade, fresh: true },
+        { go: 'words', name: 'واژه‌چین', sub: wordsState ? 'مرحله‌ی ' + fa((wordsState.level || 0) + 1) : 'با حروف، کلمه بساز', art: ART.words },
+        { go: 'sudoku', name: 'سودوکو', sub: solved ? fa(solved) + ' جدول حل‌شده' : 'جدول اعداد', art: ART.sudoku },
+      ]],
+      ['یادگیری', [
+        { go: 'english', name: 'انگلیسی', sub: en && en.due ? fa(en.due) + ' واژه برای مرور' : en && en.learned ? fa(en.learned) + ' واژه بلدی' : 'واژه و جمله‌ی هرروزه', art: ART.english, fresh: true },
+        { go: 'farsi', name: 'فارسی', sub: fs && fs.sub ? fs.sub : 'خواندن و نوشتن، قدم‌به‌قدم', art: ART.farsi, fresh: true },
+      ]],
+      ['بدن', [
+        { go: 'fit', name: 'ورزش', sub: fit.mins ? 'امروز ' + fa(fit.mins) + ' دقیقه' : 'نرمش، قدرتی، هوازی', art: App.fit ? `<span class="art fit-art">${App.fit.art()}</span>` : '' },
+        { go: 'sleep', name: 'خواب آرام', sub: 'نفس آرام، قبل از خواب', art: ART.sleep },
+      ]],
+    ];
+    let n = 0;
+    // In a group with an odd number of tiles the first one is wide, so no tile is left alone on a row.
+    const tile = (t, i, list) => `<button class="tile t-${t.go}${list.length % 2 && !i ? ' wide' : ''}" data-go="${t.go}" style="--i:${n++}">
+        ${t.art}
+        <span class="tile-text"><b>${t.name}</b><small>${t.sub}</small></span>
+        ${list.length % 2 && !i ? `<span class="go">${ICON.go}</span>` : ''}
+        ${day.done[t.go] ? '<span class="done-tag">✓ امروز</span>' : t.fresh && !seen[t.go] ? '<span class="new-tag">تازه</span>' : ''}
+      </button>`;
+    const groupsHtml = groups.map(([title, list]) => {
+      const have = list.filter((t) => App.games[t.go]);
+      return have.length ? `<h2 class="section-title">${title}</h2><div class="grid">${have.map(tile).join('')}</div>` : '';
+    }).join('');
 
     const s = el(`<section class="screen home">
-      <div class="hero">
-        <div class="hero-top">
+      <header class="brand">
+        ${logo()}
+        <div class="hero-stats">
+          <span class="pill hstat">⭐ <b>${fa(Progress.stars())}</b></span>
           <button class="pill who-chip">${p.emoji} ${esc(p.label)} ▾</button>
-          <div class="hero-stats">
-            ${streak > 1 ? `<span class="pill hstat">🔥 <b>${fa(streak)}</b> روز</span>` : ''}
-            <span class="pill hstat">⭐ <b>${fa(Progress.stars())}</b></span>
-          </div>
         </div>
+      </header>
+      <div class="hero">
         <div class="hero-main">
-          <button class="avatar" aria-label="پیام بعدی">${photo()}</button>
+          <button class="mascot-btn" aria-label="پیام بعدی">${mascot()}</button>
           <div class="hero-text">
             <div class="date">${esc(todayFa())}</div>
             <h1>${timeGreeting()} ${esc(p.call)}!</h1>
@@ -642,7 +780,6 @@
             ${voice ? '<button class="voice-btn">▶ پیام صوتی</button>' : ''}
           </div>
         </div>
-        <div class="hero-hint">👆 برای پیام بعدی، روی عکس بزنید</div>
       </div>
 
       <div class="pad">
@@ -653,27 +790,27 @@
 
         ${occ ? `<div class="occasion"><span>${occ[0]}</span>${esc(occ[1])}</div>` : ''}
 
-        <div class="today">
-          <div class="ring ${done === all ? 'full' : ''}" style="--p:${done / all}"><b>${done === all ? '🏆' : fa(done) + '/' + fa(all)}</b></div>
-          <div class="today-text">
-            <b>${done === all ? 'هدف امروز کامل شد!' : 'هدف امروز'}</b>
-            <small>${done === all ? sp('آفرین! فردا دوباره می‌بینمت.', 'آفرین! فردا دوباره می‌بینمتون.') : 'از هر بازی یک دست، و کمی ورزش'}</small>
-            <div class="goals">
-              ${GOALS.map((g) => `<span class="goal ${day.done[g] ? 'done' : ''}">${day.done[g] ? '✓ ' : ''}${NAMES[g]}</span>`).join('')}
-            </div>
+        <div class="dose ${full ? 'full' : ''}">
+          <div class="dose-head">
+            <b>${full ? 'دوز امروز کامل شد! 🎉' : 'دوز امروز'}</b>
+            <span>${streak > 1 ? '🔥 ' + fa(streak) + ' روز پشت هم' : full ? 'فردا دوباره' : liveCats.length > DOSE ? 'چهار تا از این ' + ['', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش'][liveCats.length] + ' تا' : 'هر چهار تا'}</span>
+          </div>
+          <div class="dose-bar">${[0, 1, 2, 3].map((i) => `<i class="${i < done ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>
+          <div class="goals">
+            ${liveCats.map((c) => `<span class="goal ${cats.includes(c.key) ? 'done' : ''}">${c.icon} ${c.label}${cats.includes(c.key) ? ' ✓' : ''}</span>`).join('')}
           </div>
         </div>
 
         ${night ? `<div class="ask night">
           ${photo()}
           <div class="ask-text">
-            <b>${sp('دیروقته {name}؛ قبل از خواب چند نفس آرام بکشیم؟ 🌙', 'دیروقته {name}؛ قبل از خواب چند نفس آرام بکشیم؟ 🌙').replace('{name}', esc(p.call))}</b>
+            <b>${'دیروقته {name}؛ قبل از خواب چند نفس آرام بکشیم؟ 🌙'.replace('{name}', esc(p.call))}</b>
             <div class="ask-btns"><button class="chip yes" data-go="sleep">بریم 🌙</button></div>
           </div>
         </div>` : App.fit && !day.done.fit ? `<div class="ask">
           ${photo()}
           <div class="ask-text">
-            <b>${walking ? sp('پیاده‌روی خوش می‌گذره؟ 🚶', 'پیاده‌روی خوش می‌گذره؟ 🚶') : sp('امروز پیاده‌روی کردی؟', 'امروز پیاده‌روی کردید؟')}</b>
+            <b>${walking ? 'پیاده‌روی خوش می‌گذره؟ 🚶' : sp('امروز پیاده‌روی کردی؟', 'امروز پیاده‌روی کردید؟')}</b>
             <div class="ask-btns">
               ${walking ? '<button class="chip yes" data-go="fit">برگشتم</button>'
                 : '<button class="chip yes ask-yes">بله 👍</button><button class="chip" data-go="fit">بریم ورزش</button>'}
@@ -681,42 +818,7 @@
           </div>
         </div>` : ''}
 
-        <h2 class="section-title">بازی‌ها</h2>
-        <div class="games">
-          <button class="tile t-sudoku" data-go="sudoku" style="--i:0">
-            ${ART.sudoku}
-            <span class="tile-text"><b>سودوکو</b><small>${solved ? fa(solved) + ' جدول حل‌شده' : 'جدول اعداد'}</small></span>
-            <span class="go">${ICON.go}</span>
-            ${day.done.sudoku ? '<span class="done-tag">✓ امروز</span>' : ''}
-          </button>
-          <button class="tile t-words" data-go="words" style="--i:1">
-            ${ART.words}
-            <span class="tile-text"><b>واژه‌چین</b><small>${wordsState ? 'مرحله‌ی ' + fa((wordsState.level || 0) + 1) : 'با حروف، کلمه بسازید'}</small></span>
-            <span class="go">${ICON.go}</span>
-            ${day.done.words ? '<span class="done-tag">✓ امروز</span>' : ''}
-          </button>
-          <button class="tile t-memory" data-go="memory" style="--i:2">
-            ${ART.memory}
-            <span class="tile-text"><b>جفت‌ها</b><small>جفت‌ها را پیدا کنید</small></span>
-            <span class="go">${ICON.go}</span>
-            ${day.done.memory ? '<span class="done-tag">✓ امروز</span>' : ''}
-          </button>
-        </div>
-
-        ${App.fit ? `<h2 class="section-title">ورزش</h2>
-        <button class="tile t-fit" data-go="fit" style="--i:3">
-          <span class="art fit-art">${App.fit.art()}</span>
-          <span class="tile-text"><b>ورزش</b><small>${fit.mins ? 'امروز ' + fa(fit.mins) + ' دقیقه' : 'نرمش، قدرتی، هوازی'}</small></span>
-          <span class="go">${ICON.go}</span>
-          ${day.done.fit ? '<span class="done-tag">✓ امروز</span>' : ''}
-        </button>` : ''}
-
-        ${App.sleep ? `<h2 class="section-title">شب</h2>
-        <button class="tile t-sleep" data-go="sleep" style="--i:4">
-          ${ART.sleep}
-          <span class="tile-text"><b>خواب آرام</b><small>نفس آرام و شل کردن بدن، قبل از خواب</small></span>
-          <span class="go">${ICON.go}</span>
-        </button>` : ''}
+        ${groupsHtml}
 
         <button class="send">
           <span class="ico">💌</span>
@@ -724,31 +826,35 @@
         </button>
 
         <div class="settings">
-          <button class="chip set-sound">${Sound.on ? '🔊 صدای بازی: روشن' : '🔇 صدای بازی: خاموش'}</button>
+          <button class="chip set-sound">${Sound.on ? '🔊 صدا: روشن' : '🔇 صدا: خاموش'}</button>
           <button class="chip set-size">${big ? 'نوشته‌ی معمولی' : 'نوشته‌ی درشت‌تر'}</button>
         </div>
       </div>
     </section>`);
 
-    // Tapping your photo: it wiggles, hearts fly, and you "say" something new.
-    const avatar = s.querySelector('.avatar');
+    // Tapping the mascot: it wiggles, hearts fly, and there is a new line.
+    const face = s.querySelector('.mascot-btn');
     const bubble = s.querySelector('.bubble');
     const msgEl = s.querySelector('.msg');
     let turn = 0;
-    avatar.onclick = () => {
+    face.onclick = () => {
       const pool = turn++ % 2 === 0 ? Buddy.lines('photo') : greetings;
       const line = pick(pool.length ? pool : greetings, pkey('photo-msg'));
       if (line) msgEl.textContent = fillName(line);
-      avatar.classList.remove('wiggle'); bubble.classList.remove('pop');
-      void avatar.offsetWidth;
-      avatar.classList.add('wiggle'); bubble.classList.add('pop');
+      face.classList.remove('wiggle'); bubble.classList.remove('pop');
+      void face.offsetWidth;
+      face.classList.add('wiggle'); bubble.classList.add('pop');
       Sound.good();
-      FX.burstAt(avatar, { emoji: rand(['❤️', '💛', '💙']), count: 7, power: 170, up: 190, gravity: 260, size: 8, life: 1.3 });
+      FX.burstAt(face, { emoji: rand(['💖', '💛', '💙', '⚡']), count: 7, power: 170, up: 190, gravity: 260, size: 8, life: 1.3 });
     };
 
     s.querySelector('.who-chip').onclick = () => { Sound.tap(); App.go('who'); };
     s.querySelectorAll('[data-go]').forEach((b) => {
-      b.onclick = () => { Sound.tap(); setTimeout(() => App.go(b.dataset.go), 110); };
+      b.onclick = () => {
+        Sound.tap();
+        if (!seen[b.dataset.go]) { seen[b.dataset.go] = 1; store.set('seen', seen); }
+        setTimeout(() => App.go(b.dataset.go), 110);
+      };
     });
     s.querySelector('.send').onclick = () => { Sound.tap(); openSendSheet(); };
     const askYes = s.querySelector('.ask-yes');
@@ -760,7 +866,7 @@
     s.querySelector('.set-sound').onclick = (e) => {
       Sound.on = !Sound.on;
       store.set('sound', Sound.on);
-      e.currentTarget.textContent = Sound.on ? '🔊 صدای بازی: روشن' : '🔇 صدای بازی: خاموش';
+      e.currentTarget.textContent = Sound.on ? '🔊 صدا: روشن' : '🔇 صدا: خاموش';
       Sound.good();
     };
     s.querySelector('.set-size').onclick = () => {
@@ -778,7 +884,7 @@
     games: {},
     current: null,
     root: null,
-    util: { el, esc, fa, clock, rand, sp, store, shuffle, pick, Sound, Voice, FX, Buddy, Progress, reward, topbar, toast, pkey, photo, who, ICON, dayKey, share, textsFor, voicesFor, fillName },
+    util: { el, esc, fa, clock, rand, sp, store, shuffle, pick, Sound, Speech, Voice, FX, Buddy, Progress, reward, topbar, toast, pkey, photo, mascot, who, ICON, dayKey, share, textsFor, voicesFor, fillName, CATS },
 
     start() {
       this.root = document.getElementById('app');
@@ -788,8 +894,8 @@
       document.addEventListener('touchstart', () => {}, { passive: true });   // makes :active styles work on iPhone
       window.addEventListener('hashchange', () => this.route());
       Voice.preload(allVoiceUrls());
+      Speech.init();
       findPhoto();
-      (C.familyPhotos || []).forEach((u) => fetch(u).catch(() => {}));
       this.route();
       registerServiceWorker();
     },
@@ -804,6 +910,7 @@
       if (this.current && this.current.unmount) this.current.unmount();
       this.current = null;
       Voice.stop();
+      Speech.stop();
       Buddy.hide();
       Buddy.watch(false);
       FX.clear();

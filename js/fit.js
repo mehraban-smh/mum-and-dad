@@ -1,8 +1,9 @@
 /* ورزش — walking (a timer or "I already walked"), and routines in three kinds
  * (stretching, strength with body weight, and getting the heart going), each in
  * several levels, shown move by move with a countdown. Everything is kept on
- * the phone, per player: minutes per day, this week's total, and an estimate
- * of steps and calories. */
+ * the phone, per player: minutes and steps per day, this week's total, a year of
+ * history with charts, and badges. During a walk the phone's motion sensor counts
+ * steps for as long as the app stays on screen. */
 (function () {
   'use strict';
   const { el, fa, sp, store, clock, Sound, FX, Buddy, reward, topbar, toast, pkey, dayKey } = App.util;
@@ -24,46 +25,46 @@
   // A routine runs: warm → list (as many rounds as it says) → cool.
   // An entry is the name of a move, or [move, seconds] to change how long it runs.
   const LEVELS = [
-    { key: 'l1', g: 'stretch', n: '۱', title: 'نشسته روی صندلی', note: 'آسان', c: '#2a9d6a',
+    { key: 'l1', g: 'stretch', n: '۱', title: 'نشسته روی صندلی', note: 'آسان', c: '#3fe08a',
       need: 'یک صندلی محکم و بدون چرخ لازم است.',
       list: ['breathe', 'neckTilt', 'neckTurn', 'shrug', 'sideReach', 'kneeExt', 'ankle', 'sitMarch', 'hamstring'] },
-    { key: 'l2', g: 'stretch', n: '۲', title: 'ایستاده، با کمک صندلی', note: 'متوسط', c: '#e99a23',
+    { key: 'l2', g: 'stretch', n: '۲', title: 'ایستاده، با کمک صندلی', note: 'متوسط', c: '#ffd93b',
       need: 'یک صندلی محکم کنار خود بگذارید تا آن را بگیرید.',
       list: ['march', 'heelRaise', 'sideLeg', 'backLeg', 'squat', 'sitStand', 'calf', 'sideBend', 'shoulder', 'breatheUp'] },
-    { key: 'l3', g: 'stretch', n: '۳', title: 'تعادل و قدرت', note: 'کامل‌تر', c: '#d3405c',
+    { key: 'l3', g: 'stretch', n: '۳', title: 'تعادل و قدرت', note: 'کامل‌تر', c: '#ff4d6a',
       need: 'یک صندلی محکم و یک دیوار خالی لازم است.',
       list: ['march', 'armCircles', 'wallPush', 'squat', 'sitStand', 'heelRaise', 'oneLeg', 'sideLeg', 'backLeg', 'calf', 'hamstring', 'sideBend', 'shoulder', 'breatheUp'] },
-    { key: 'l4', g: 'stretch', n: '۴', title: 'کشش روی زمین', note: 'با زیرانداز', c: '#7b4bd6',
+    { key: 'l4', g: 'stretch', n: '۴', title: 'کشش روی زمین', note: 'با زیرانداز', c: '#9a6bff',
       need: 'یک زیرانداز یا فرش نرم لازم است.',
       list: ['breatheUp', 'sideBend', 'foldStand', 'seatedFold', 'kneeHug', 'bridge', 'cobra', 'childPose'] },
 
-    { key: 's1', g: 'power', n: '۱', title: 'شروع', note: 'مبتدی', c: '#2a9d6a', rest: 8,
+    { key: 's1', g: 'power', n: '۱', title: 'شروع', note: 'مبتدی', c: '#3fe08a', rest: 8,
       need: 'یک صندلی محکم، یک دیوار خالی و یک زیرانداز لازم است.',
       warm: ['marchFree'], list: ['sitStand', 'wallPush', 'calfRaise', 'bridge', 'birdDog', ['wallSit', 20]], cool: ['breatheUp'] },
-    { key: 's2', g: 'power', n: '۲', title: 'قوی‌تر', note: 'متوسط', c: '#e99a23', rest: 10, rounds: 2,
+    { key: 's2', g: 'power', n: '۲', title: 'قوی‌تر', note: 'متوسط', c: '#ffd93b', rest: 10, rounds: 2,
       need: 'یک صندلی محکم که به دیوار تکیه دارد، و یک زیرانداز لازم است.',
       warm: ['marchFree', 'armCircles'], list: ['fullSquat', 'inclinePush', 'lunge', 'standCrunch', 'bridge', ['plank', 20], 'superman'], cool: ['foldStand', 'breatheUp'] },
-    { key: 's3', g: 'power', n: '۳', title: 'پیشرفته', note: 'سخت', c: '#d3405c', rest: 12, rounds: 2,
+    { key: 's3', g: 'power', n: '۳', title: 'پیشرفته', note: 'سخت', c: '#ff4d6a', rest: 12, rounds: 2,
       need: 'یک صندلی محکم که به دیوار تکیه دارد، یک دیوار خالی و یک زیرانداز لازم است.',
       warm: ['marchFree', 'armCircles'], list: ['fullSquat', 'kneePush', 'lunge', 'chairDip', ['plank', 30], 'crunch', 'sideLunge', ['wallSit', 30]],
       cool: ['cobra', 'childPose', 'breatheUp'] },
-    { key: 's4', g: 'power', n: '۴', title: 'خیلی پیشرفته', note: 'خیلی سخت', c: '#7b4bd6', rest: 15, rounds: 3,
+    { key: 's4', g: 'power', n: '۴', title: 'خیلی پیشرفته', note: 'خیلی سخت', c: '#9a6bff', rest: 15, rounds: 3,
       need: 'یک صندلی محکم که به دیوار تکیه دارد، یک دیوار خالی و یک زیرانداز لازم است.',
       warm: ['stepJack', 'armCircles'], list: ['sumoSquat', 'pushUp', 'lunge', 'climber', 'chairDip', 'legRaise', ['plank', 45], ['wallSit', 45]],
       cool: ['foldStand', 'cobra', 'childPose', 'breatheUp'] },
 
-    { key: 'c1', g: 'cardio', n: '۱', title: 'آرام', note: 'بدون پرش', c: '#2a9d6a', rest: 8, rounds: 2,
+    { key: 'c1', g: 'cardio', n: '۱', title: 'آرام', note: 'بدون پرش', c: '#3fe08a', rest: 8, rounds: 2,
       need: 'کمی جای خالی و یک کفش راحت لازم است.',
       list: ['marchFree', 'sideStep', 'stepJack', 'punches'], cool: ['breatheUp'] },
-    { key: 'c2', g: 'cardio', n: '۲', title: 'تند', note: 'با پرش', c: '#e99a23', rest: 10, rounds: 2,
+    { key: 'c2', g: 'cardio', n: '۲', title: 'تند', note: 'با پرش', c: '#ffd93b', rest: 10, rounds: 2,
       need: 'کمی جای خالی و یک کفش راحت لازم است.',
       warm: ['marchFree'], list: ['highKnees', 'sideStep', 'jack', 'punches', 'buttKick'], cool: ['foldStand', 'breatheUp'] },
-    { key: 'c3', g: 'cardio', n: '۳', title: 'خیلی تند', note: 'نفس‌گیر', c: '#d3405c', rest: 15, rounds: 3,
+    { key: 'c3', g: 'cardio', n: '۳', title: 'خیلی تند', note: 'نفس‌گیر', c: '#ff4d6a', rest: 15, rounds: 3,
       need: 'کمی جای خالی، یک کفش راحت و یک زیرانداز لازم است.',
       warm: ['marchFree', 'stepJack'], list: ['jack', 'highKnees', 'climber', 'buttKick', 'punches', 'fullSquat'], cool: ['foldStand', 'breatheUp'] },
 
     // Opened from the sleep section, not listed here.
-    { key: 'z1', g: 'sleep', n: '🌙', title: 'نرمش آرام قبل از خواب', note: 'خیلی آرام', c: '#4b5fb5',
+    { key: 'z1', g: 'sleep', n: '🌙', title: 'نرمش آرام قبل از خواب', note: 'خیلی آرام', c: '#7f8cff',
       need: 'لبه‌ی تخت یا یک صندلی محکم. دو حرکت آخر را می‌توانید روی تخت انجام دهید.',
       list: ['neckTilt', 'shrug', 'sideReach', 'hamstring', 'kneeHug', 'childPose', 'breathe'] },
   ];
@@ -93,17 +94,20 @@
   }
   function save(d) {
     const keys = Object.keys(d.days).sort();
-    while (keys.length > 70) delete d.days[keys.shift()];
+    while (keys.length > 400) delete d.days[keys.shift()];
     store.set(pkey('fit'), d);
   }
-  const dayOf = (d, key) => Object.assign({ w: 0, s: 0, x: 0, n: 0 }, d.days[key]);
+  // w: minutes walked, s: steps typed in from the phone, k: steps counted live, kw: the walking minutes those cover
+  const dayOf = (d, key) => Object.assign({ w: 0, s: 0, x: 0, n: 0, k: 0, kw: 0 }, d.days[key]);
+  const stepsOf = (t) => t.s || Math.round((t.k || 0) + Math.max(0, t.w - (t.kw || 0)) * STEPS_PER_MIN);
+  const stepGoal = (d) => d.stepGoal || CFG.stepGoal || 6000;
   const walkGoal = (d) => d.goal || CFG.walkGoal || 20;
 
   function today() {
     const t = dayOf(data(), dayKey());
     return {
       w: t.w, x: t.x, mins: t.w + t.x,
-      steps: t.s || t.w * STEPS_PER_MIN, counted: !!t.s,
+      steps: stepsOf(t), counted: !!t.s || (t.k > 0 && t.kw >= t.w),
       kcal: t.w * KCAL_WALK + (t.c || t.x * KCAL_STRETCH),
     };
   }
@@ -120,6 +124,112 @@
     }
     return { days, total };
   }
+
+  // ── History, records and badges ────────────────────────────
+  const KINDS = { l: 'stretch', s: 'power', c: 'cardio' };
+  function stats() {
+    const d = data(), keys = Object.keys(d.days).sort();
+    const S = { mins: 0, activeDays: 0, bestRun: 0, run: 0, bestWeek: 0, bestSteps: 0, bestDay: 0, routines: 0, kinds: 0, top: false };
+    let run = 0, prev = null;
+    const weeks = {};
+    keys.forEach((k) => {
+      const t = dayOf(d, k), m = t.w + t.x;
+      S.bestSteps = Math.max(S.bestSteps, stepsOf(t));
+      if (!m) return;
+      S.mins += m; S.activeDays++; S.bestDay = Math.max(S.bestDay, m);
+      const dt = new Date(k + 'T12:00:00');
+      run = prev && Math.round((dt - prev) / 86400000) === 1 ? run + 1 : 1;
+      prev = dt;
+      S.bestRun = Math.max(S.bestRun, run);
+      const sat = new Date(dt); sat.setDate(dt.getDate() - (dt.getDay() + 1) % 7);
+      const wk = dayKey(sat);
+      weeks[wk] = (weeks[wk] || 0) + m;
+    });
+    // days in a row, counting back from today (or from yesterday, if today is still empty)
+    const day = new Date();
+    if (!(dayOf(d, dayKey(day)).w + dayOf(d, dayKey(day)).x)) day.setDate(day.getDate() - 1);
+    for (;;) {
+      const t = dayOf(d, dayKey(day));
+      if (!(t.w + t.x)) break;
+      S.run++;
+      day.setDate(day.getDate() - 1);
+    }
+    Object.keys(weeks).forEach((k) => { S.bestWeek = Math.max(S.bestWeek, weeks[k]); });
+    const kinds = {};
+    Object.keys(d.done).forEach((k) => {
+      S.routines += d.done[k];
+      if (KINDS[k[0]]) kinds[KINDS[k[0]]] = 1;
+      if (k[1] === '4') S.top = true;
+    });
+    S.kinds = Object.keys(kinds).length;
+    S.weeks = weeks;
+    return S;
+  }
+  const BADGES = [
+    { k: 'first', e: '🌱', t: 'شروع شد', n: 'اولین تمرین یا پیاده‌روی', ok: (S) => S.activeDays >= 1 },
+    { k: 's3', e: '🔥', t: 'سه روز پشت هم', n: '۳ روز پشت سر هم حرکت', ok: (S) => S.bestRun >= 3 },
+    { k: 's7', e: '⚡', t: 'هفته‌ی بی‌وقفه', n: '۷ روز پشت سر هم', ok: (S) => S.bestRun >= 7 },
+    { k: 's30', e: '👑', t: 'یک ماه تمام', n: '۳۰ روز پشت سر هم', ok: (S) => S.bestRun >= 30 },
+    { k: 'w150', e: '🏅', t: 'هفته‌ی ۱۵۰', n: '۱۵۰ دقیقه در یک هفته', ok: (S) => S.bestWeek >= 150 },
+    { k: 'st6', e: '👟', t: 'شش هزار قدم', n: '۶٬۰۰۰ قدم در یک روز', ok: (S) => S.bestSteps >= 6000 },
+    { k: 'st10', e: '🚀', t: 'ده هزار قدم', n: '۱۰٬۰۰۰ قدم در یک روز', ok: (S) => S.bestSteps >= 10000 },
+    { k: 'r10', e: '💪', t: 'ده تمرین', n: '۱۰ تمرین کامل', ok: (S) => S.routines >= 10 },
+    { k: 'r50', e: '🏆', t: 'پنجاه تمرین', n: '۵۰ تمرین کامل', ok: (S) => S.routines >= 50 },
+    { k: 'mix', e: '🎯', t: 'همه‌فن‌حریف', n: 'نرمش، قدرتی و هوازی؛ هر سه', ok: (S) => S.kinds >= 3 },
+    { k: 'h10', e: '⏱', t: 'ده ساعت حرکت', n: '۶۰۰ دقیقه در مجموع', ok: (S) => S.mins >= 600 },
+    { k: 'top', e: '🦾', t: 'سطح آخر', n: 'یک تمرین سطح ۴', ok: (S) => S.top },
+  ];
+  // Badges earned since the last look (they are remembered, so each is announced once).
+  function newBadges() {
+    const d = data(), S = stats(), had = d.badges || [];
+    const now = BADGES.filter((b) => b.ok(S)).map((b) => b.k);
+    const fresh = now.filter((k) => had.indexOf(k) < 0);
+    if (fresh.length) { d.badges = had.concat(fresh); save(d); }
+    return BADGES.filter((b) => fresh.indexOf(b.k) >= 0);
+  }
+
+  // ── Live step counter ──────────────────────────────────────
+  // Counts steps from the phone's motion sensor while a walk is running and the
+  // app is on screen. A web app cannot count in the background or read the
+  // phone's own step count, so with the phone locked only the time is kept.
+  const Ped = {
+    on: false, seen: false, steps: 0, secs: 0, g: 9.8, h: 0, above: false, lastStep: 0, lastAt: 0, handler: null,
+    // iPhone asks for permission once, and only straight from a tap.
+    async ask() {
+      try {
+        if (typeof DeviceMotionEvent === 'undefined') return false;
+        if (typeof DeviceMotionEvent.requestPermission === 'function') return (await DeviceMotionEvent.requestPermission()) === 'granted';
+        return true;
+      } catch (e) { return false; }
+    },
+    start(steps, secs) {
+      if (this.on) return;
+      this.on = true; this.seen = false; this.steps = steps || 0; this.secs = secs || 0; this.h = 0; this.above = false;
+      this.handler = (e) => this.feed(e);
+      window.addEventListener('devicemotion', this.handler);
+    },
+    stop() {
+      if (!this.on) return;
+      this.on = false;
+      window.removeEventListener('devicemotion', this.handler);
+    },
+    feed(e) {
+      const a = e.accelerationIncludingGravity;
+      if (!a || a.x == null) return;
+      const now = performance.now();
+      const m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+      if (!this.seen) { this.seen = true; this.g = m; this.lastAt = now; return; }
+      const dt = Math.min(0.2, (now - this.lastAt) / 1000);
+      this.lastAt = now;
+      this.secs += dt;
+      this.g += (m - this.g) * Math.min(1, dt * 1.2);               // slow: follows gravity
+      this.h += ((m - this.g) - this.h) * Math.min(1, dt * 14);     // fast: the bounce of each step
+      if (!this.above && this.h > 1.1) {
+        this.above = true;
+        if (now - this.lastStep > 300) { this.steps++; this.lastStep = now; }
+      } else if (this.above && this.h < 0.3) this.above = false;
+    },
+  };
 
   // ── Screen state ───────────────────────────────────────────
   let root = null, figs = [], ticker = null, wake = null, player = null;
@@ -154,7 +264,7 @@
     } catch (e) { wake = null; }
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && player && !player.paused) keepAwake(true);
+    if (!document.hidden && ((player && !player.paused) || Ped.on)) keepAwake(true);
   });
 
   function sheet(html) {
@@ -169,29 +279,42 @@
   function renderHome() {
     clear();
     Buddy.watch(false);
-    const d = data(), s = today(), w = week(), goal = walkGoal(d);
+    const d = data(), s = today(), w = week(), goal = walkGoal(d), sGoal = stepGoal(d);
     const elapsed = () => Math.max(0, (Date.now() - d.walk) / 1000);
+    const top = Math.max(30, ...w.days.map((x) => x.mins));
     root.innerHTML = '';
     const scr = el(`<section class="screen fit">
-      ${topbar('ورزش')}
+      ${topbar('ورزش', '<button class="chip stats">📊 آمار</button>')}
       <div class="pad">
+        <div class="ft-today">
+          <button class="ft-ring ${s.steps >= sGoal ? 'full' : ''}" style="--p:${Math.min(1, s.steps / sGoal)}" aria-label="ثبت قدم‌های امروز">
+            <span><b>${num(s.steps)}</b><small>${s.counted ? 'قدم' : 'قدم (تقریبی)'}</small><em>از ${num(sGoal)}</em></span>
+          </button>
+          <div class="ft-side">
+            <div class="ft-stat"><b>${fa(s.mins)}</b><small>دقیقه امروز</small></div>
+            <div class="ft-stat"><b>${num(s.kcal)}</b><small>کالری (تقریبی)</small></div>
+            <button class="chip ft-enter">✍️ ثبت قدم‌ها</button>
+          </div>
+        </div>
+
         <div class="week">
           <div class="week-head"><b>این هفته</b><span><b>${fa(w.total)}</b> از ${fa(WEEK_GOAL)} دقیقه</span></div>
           <div class="progress"><i style="width:${Math.min(100, Math.round(100 * w.total / WEEK_GOAL))}%"></i></div>
-          <div class="week-days">
-            ${w.days.map((x) => `<span class="wd ${x.mins ? 'on' : ''} ${x.today ? 'now' : ''} ${x.future ? 'future' : ''}"><i>${x.mins ? '✓' : ''}</i>${x.label}</span>`).join('')}
-          </div>
-          <div class="fstats">
-            <div class="fstat"><b>${fa(s.mins)}</b>دقیقه امروز</div>
-            <div class="fstat"><b>${num(s.steps)}</b>${s.counted ? 'قدم' : 'قدم (تقریبی)'}</div>
-            <div class="fstat"><b>${num(s.kcal)}</b>کالری (تقریبی)</div>
+          <div class="ft-bars">
+            ${w.days.map((x) => `<span class="ft-bar ${x.mins ? 'on' : ''} ${x.today ? 'now' : ''} ${x.future ? 'future' : ''}">
+              <b>${x.mins ? fa(x.mins) : ''}</b><i style="--v:${x.mins ? Math.max(0.08, x.mins / top).toFixed(3) : 0}"></i><em>${x.label}</em></span>`).join('')}
           </div>
         </div>
 
         ${d.walk ? `<div class="walk live">
           <div class="walk-fig"></div>
-          <div class="walk-text"><small>در حال پیاده‌روی…</small><div class="walk-clock">${clock(elapsed())}</div></div>
-          <p class="walk-note">می‌توانید گوشی را قفل کنید و در جیب بگذارید؛ زمان حساب می‌شود.</p>
+          <div class="walk-text">
+            <small>در حال پیاده‌روی…</small>
+            <div class="walk-clock">${clock(elapsed())}</div>
+            <div class="ft-live"><b>${num(Ped.on ? Ped.steps : d.walkSteps || 0)}</b> قدم</div>
+          </div>
+          <p class="walk-note"></p>
+          <button class="chip ft-count">👟 شمارش قدم را روشن کن</button>
           <div class="walk-btns"><button class="btn rose stop">⏹ برگشتم</button><button class="btn ghost cancel">لغو</button></div>
         </div>` : `<div class="walk">
           <div class="walk-fig">${M.still('walk', 0)}</div>
@@ -220,28 +343,73 @@
           <p>اگر درد، سرگیجه یا تنگی نفس داشتید، همان لحظه بایستید و استراحت کنید.</p>
           <p>اگر بیماری قلبی، فشار خون بالا یا درد مفصل دارید، اول با پزشک‌تان مشورت کنید.</p>
           <p>از سطح ۱ شروع کنید و هر وقت آسان شد، یک سطح بالاتر بروید. تمرین‌های قدرتی را یک روز در میان انجام دهید تا بدن استراحت کند.</p>
-          <p>قدم و کالری تقریبی است: هر دقیقه پیاده‌روی حدود ۱۰۰ قدم حساب می‌شود، مگر اینکه خودتان تعداد قدم‌ها را بنویسید.</p>
+          <p>قدم‌ها: وقتی «شروع» پیاده‌روی را می‌زنید و صفحه روشن می‌ماند، برنامه قدم‌ها را می‌شمارد. در بقیه‌ی وقت‌ها هر دقیقه حدود ۱۰۰ قدم حساب می‌شود، مگر اینکه عدد گوشی را خودتان بنویسید. کالری هم تقریبی است.</p>
         </details>
       </div>
     </section>`);
 
+    scr.querySelector('.stats').onclick = () => { Sound.tap(); renderStats(); };
+    scr.querySelector('.ft-ring').onclick = () => { Sound.tap(); openStepsSheet(); };
+    scr.querySelector('.ft-enter').onclick = () => { Sound.tap(); openStepsSheet(); };
     if (d.walk) {
       figs.push(M.mount(scr.querySelector('.walk-fig'), 'walk'));
-      const clockEl = scr.querySelector('.walk-clock');
-      ticker = setInterval(() => { clockEl.textContent = clock(elapsed()); }, 1000);
+      const clockEl = scr.querySelector('.walk-clock'), liveEl = scr.querySelector('.ft-live b');
+      const noteEl = scr.querySelector('.walk-note'), countBtn = scr.querySelector('.ft-count');
+      // After a reload the sensor may still be allowed: listen again, and carry on from the saved count.
+      if (!Ped.on) Ped.start(d.walkSteps || 0, d.walkSecs || 0);
+      let n = 0;
+      const tick = () => {
+        clockEl.textContent = clock(elapsed());
+        liveEl.textContent = num(Ped.steps);
+        const live = Ped.on && Ped.seen;
+        countBtn.hidden = live || n < 2;
+        noteEl.textContent = live
+          ? 'تا وقتی این صفحه روشن است، قدم‌ها شمرده می‌شود. اگر گوشی قفل شود، فقط زمان حساب می‌شود.'
+          : 'می‌توانید گوشی را قفل کنید و در جیب بگذارید؛ زمان حساب می‌شود.';
+        if (live) keepAwake(true);
+        if (live && n % 5 === 0) { const x = data(); if (x.walk) { x.walkSteps = Ped.steps; x.walkSecs = Ped.secs; save(x); } }
+        n++;
+      };
+      tick();
+      ticker = setInterval(tick, 1000);
+      countBtn.onclick = async () => {
+        Sound.tap();
+        const ok = await Ped.ask();
+        if (!ok) return toast('این گوشی اجازه‌ی شمارش قدم نداد');
+        Ped.stop();
+        Ped.start(Ped.steps, Ped.secs);
+      };
       scr.querySelector('.stop').onclick = () => { Sound.tap(); finishWalk(); };
-      scr.querySelector('.cancel').onclick = () => { Sound.tap(); const x = data(); x.walk = null; save(x); renderHome(); };
+      scr.querySelector('.cancel').onclick = () => {
+        Sound.tap();
+        Ped.stop(); keepAwake(false);
+        const x = data(); x.walk = null; x.walkSteps = 0; x.walkSecs = 0; save(x);
+        renderHome();
+      };
     } else {
-      scr.querySelector('.start').onclick = () => {
+      scr.querySelector('.start').onclick = async () => {
         Sound.good();
+        const ok = await Ped.ask();       // must be the first thing after the tap, or the iPhone will not ask
         const x = data();
-        x.walk = Date.now();
+        x.walk = Date.now(); x.walkSteps = 0; x.walkSecs = 0;
         save(x);
+        Ped.stop();
+        if (ok) Ped.start(0, 0);
         renderHome();
         Buddy.say('walk', { force: true, ms: 4200 });
       };
       scr.querySelector('.log').onclick = () => { Sound.tap(); openLogSheet({ after: renderHome }); };
       scr.querySelector('.walk-goal').onclick = () => { Sound.tap(); openGoalSheet(); };
+    }
+    // A badge earned since the last visit is announced once.
+    const fresh = newBadges();
+    if (fresh.length) {
+      setTimeout(() => {
+        if (!scr.isConnected || document.querySelector('.overlay')) return;
+        toast(`نشان تازه: ${fresh[0].e} ${fresh[0].t}`, 'good');
+        Sound.great();
+        FX.burstAt(scr.querySelector('.stats'), { count: 22 });
+      }, 700);
     }
     // The three kinds of routine, one shown at a time.
     const showGroup = (key) => {
@@ -269,20 +437,32 @@
     const d = data();
     if (!d.walk) return;
     const secs = (Date.now() - d.walk) / 1000;
-    d.walk = null;
+    const counted = Ped.on ? Ped.steps : d.walkSteps || 0, cSecs = Ped.on ? Ped.secs : d.walkSecs || 0;
+    Ped.stop();
+    keepAwake(false);
+    d.walk = null; d.walkSteps = 0; d.walkSecs = 0;
     save(d);
     renderHome();
     if (secs < 60) return toast('خیلی کوتاه بود؛ ثبت نشد');
     if (secs > 3 * 3600) {
       return openLogSheet({ note: 'زمان‌سنج خیلی وقت روشن مانده بود. خودتان بگویید چند دقیقه پیاده‌روی کردید.', after: renderHome });
     }
-    logWalk(Math.round(secs / 60), 0, renderHome);
+    // Steps counted while the screen was on; the rest of the walk is filled in at the same pace.
+    let steps = 0;
+    if (counted >= 30 && cSecs >= 30) {
+      const pace = Math.min(140, Math.max(60, counted / cSecs * 60));
+      steps = Math.round(counted + Math.max(0, secs - cSecs) / 60 * pace);
+    }
+    logWalk(Math.round(secs / 60), steps, renderHome, true);
   }
 
-  function logWalk(mins, steps, after) {
+  // steps: a number typed in from the phone (it becomes the day's total), or, when
+  // `live` is set, what the step counter measured on this walk (it is added).
+  function logWalk(mins, steps, after, live) {
     const d = data(), k = dayKey(), t = dayOf(d, k);
     t.w += mins;
-    if (steps) t.s = steps;
+    if (steps && live) { t.k += steps; t.kw += mins; }
+    else if (steps) t.s = steps;
     d.days[k] = t;
     save(d);
     const goal = walkGoal(d);
@@ -329,6 +509,123 @@
     s.querySelectorAll('.min-btn').forEach((b) => {
       b.onclick = () => { Sound.good(); const d = data(); d.goal = +b.dataset.m; save(d); s.remove(); renderHome(); };
     });
+  }
+
+  // Today's steps, copied from the phone's own counter, and the daily steps goal.
+  function openStepsSheet() {
+    const d = data(), goal = stepGoal(d), t = dayOf(d, dayKey());
+    const s = sheet(`
+      <h2>قدم‌های امروز</h2>
+      <p>عددی که گوشی یا ساعت شمرده را بنویس. در آیفون: برنامه‌ی Health (قلب صورتی) ← Steps.</p>
+      <label class="steps">
+        <input type="text" inputmode="numeric" maxlength="6" placeholder="مثلاً ۶۵۰۰" autocomplete="off" value="${t.s ? fa(t.s) : ''}">
+      </label>
+      <button class="btn primary save">ثبت</button>
+      <p class="ft-sub">هدف هر روز</p>
+      <div class="mins four">
+        ${[4000, 6000, 8000, 10000].map((g) => `<button class="min-btn ${g === goal ? 'on' : ''}" data-g="${g}"><b>${fa(g / 1000)}</b>هزار</button>`).join('')}
+      </div>`);
+    s.querySelectorAll('[data-g]').forEach((b) => {
+      b.onclick = () => {
+        Sound.tap();
+        const x = data(); x.stepGoal = +b.dataset.g; save(x);
+        s.querySelectorAll('[data-g]').forEach((o) => o.classList.toggle('on', o === b));
+      };
+    });
+    s.querySelector('.save').onclick = () => {
+      const typed = parseInt(latin(s.querySelector('input').value).replace(/\D/g, ''), 10);
+      if (!(typed >= 1 && typed <= 99999)) { s.remove(); return renderHome(); }
+      const x = data(), k = dayKey(), day = dayOf(x, k), g = stepGoal(x);
+      day.s = typed;
+      const hit = typed >= g && !day.sg;       // reaching the goal is celebrated once a day
+      if (hit) day.sg = 1;
+      x.days[k] = day;
+      save(x);
+      s.remove();
+      if (!hit) { Sound.good(); toast('ثبت شد', 'good'); return renderHome(); }
+      reward({
+        game: 'fit', praise: 'fitPraise', stars: 3,
+        stats: [['قدم', num(typed)], ['هدف', num(g)]],
+        share: sp(`امروز ${num(typed)} قدم راه رفتم! 👟`, `امروز ${num(typed)} قدم راه رفتیم! 👟`),
+        nextLabel: 'باشه', onNext: renderHome,
+      });
+    };
+    s.querySelector('.close').addEventListener('click', () => renderHome());
+  }
+
+  // ── Charts, records and badges ─────────────────────────────
+  function renderStats() {
+    clear();
+    const d = data(), S = stats(), sGoal = stepGoal(d), now = new Date();
+    // the last eight weeks, oldest first (weeks start on Saturday)
+    const sat = new Date(now); sat.setDate(now.getDate() - (now.getDay() + 1) % 7);
+    const weeks = [];
+    for (let i = 7; i >= 0; i--) {
+      const w = new Date(sat); w.setDate(sat.getDate() - i * 7);
+      weeks.push({ mins: S.weeks[dayKey(w)] || 0, now: i === 0 });
+    }
+    const wTop = Math.max(WEEK_GOAL, ...weeks.map((w) => w.mins));
+    // steps of the last seven days
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(now); dt.setDate(now.getDate() - i);
+      days.push({ steps: stepsOf(dayOf(d, dayKey(dt))), label: DAYS[(dt.getDay() + 1) % 7], now: i === 0 });
+    }
+    const sTop = Math.max(sGoal, ...days.map((x) => x.steps));
+    // five weeks of days, as a calendar
+    const cells = [];
+    for (let i = 0; i < 35; i++) {
+      const dt = new Date(sat); dt.setDate(sat.getDate() - 28 + i);
+      const t = dayOf(d, dayKey(dt)), m = t.w + t.x;
+      let n = dt.getDate();
+      try { n = parseInt(new Intl.DateTimeFormat('en-US-u-ca-persian', { day: 'numeric' }).format(dt), 10) || n; } catch (e) { /* no Persian calendar here */ }
+      cells.push({ lv: !m ? 0 : m < 15 ? 1 : m < 30 ? 2 : 3, future: dt > now, today: dayKey(dt) === dayKey(now), n });
+    }
+    root.innerHTML = '';
+    const scr = el(`<section class="screen fit">
+      ${topbar('آمار', '<button class="chip back">ورزش</button>')}
+      <div class="pad">
+        <div class="ft-totals">
+          <div class="ft-tot"><b>${fa(S.run)}</b><small>روز پشت هم 🔥</small></div>
+          <div class="ft-tot"><b>${fa(S.bestRun)}</b><small>بهترین رکورد</small></div>
+          <div class="ft-tot"><b>${num(S.mins)}</b><small>دقیقه حرکت</small></div>
+          <div class="ft-tot"><b>${fa(S.routines)}</b><small>تمرین کامل</small></div>
+        </div>
+
+        <div class="week">
+          <div class="week-head"><b>هشت هفته‌ی اخیر</b><span>هدف: ${fa(WEEK_GOAL)} دقیقه</span></div>
+          <div class="ft-bars tall" style="--goal:${(WEEK_GOAL / wTop).toFixed(3)}">
+            ${weeks.map((w) => `<span class="ft-bar ${w.mins ? 'on' : ''} ${w.now ? 'now' : ''} ${w.mins >= WEEK_GOAL ? 'hit' : ''}">
+              <b>${w.mins ? fa(w.mins) : ''}</b><i style="--v:${w.mins ? Math.max(0.06, w.mins / wTop).toFixed(3) : 0}"></i><em>${w.now ? 'این هفته' : ''}</em></span>`).join('')}
+          </div>
+        </div>
+
+        <div class="week">
+          <div class="week-head"><b>قدم‌ها</b><span>هدف: ${num(sGoal)} در روز</span></div>
+          <div class="ft-bars tall steps" style="--goal:${(sGoal / sTop).toFixed(3)}">
+            ${days.map((x) => `<span class="ft-bar ${x.steps ? 'on' : ''} ${x.now ? 'now' : ''} ${x.steps >= sGoal ? 'hit' : ''}">
+              <b>${x.steps ? fa((x.steps / 1000).toFixed(1)).replace('.', '٫') : ''}</b><i style="--v:${x.steps ? Math.max(0.06, x.steps / sTop).toFixed(3) : 0}"></i><em>${x.label}</em></span>`).join('')}
+          </div>
+          <small class="ft-foot">عددها به هزار قدم</small>
+        </div>
+
+        <div class="week">
+          <div class="week-head"><b>پنج هفته‌ی اخیر</b><span>هر خانه یک روز</span></div>
+          <div class="ft-cal">
+            ${DAYS.map((x) => `<em>${x}</em>`).join('')}
+            ${cells.map((c) => `<i class="lv${c.lv} ${c.future ? 'future' : ''} ${c.today ? 'today' : ''}">${fa(c.n)}</i>`).join('')}
+          </div>
+        </div>
+
+        <h2 class="section-title">نشان‌ها</h2>
+        <div class="ft-badges">
+          ${BADGES.map((b) => `<div class="ft-badge ${b.ok(S) ? 'on' : ''}"><span>${b.e}</span><b>${b.t}</b><small>${b.n}</small></div>`).join('')}
+        </div>
+      </div>
+    </section>`);
+    scr.querySelector('.back').onclick = () => { Sound.tap(); renderHome(); };
+    root.appendChild(scr);
+    window.scrollTo(0, 0);
   }
 
   // A daily alarm, kept by the phone's own calendar (the app cannot ring by itself).

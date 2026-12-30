@@ -4,12 +4,11 @@
  * ─────────────────────────────────────────────────────────────
  *  • Put your photo at   media/photos/me.jpg
  *  • Put voice notes in  media/voice/   (iPhone Voice Memos .m4a files work)
- *  • Put family photos in media/family/ (used as cards in the memory game)
  *  Then list the files below. Anything you leave empty simply falls back
  *  to text, so the app always works.
  */
 window.APP_CONFIG = {
-  appName: 'باغ یاد',
+  appName: 'دوپامین',
 
   // Signature shown under your messages
   from: 'از لندن، با عشق ❤️',
@@ -163,8 +162,4 @@ window.APP_CONFIG = {
   // Exercise: minutes of walking to aim for each day (they can change it in the
   // app), and minutes of movement to aim for each week.
   fit: { walkGoal: 20, weekGoal: 150 },
-
-  // Family photos for the memory game, e.g. 'media/family/01.jpg'.
-  // Up to 10 are used; if there are fewer, pictures fill the rest.
-  familyPhotos: [],
 };

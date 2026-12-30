@@ -1,0 +1,130 @@
+/* واژه‌ی روز (guess the word). Colours come from the tokens of css/app.css.
+ * Marks differ in shape as well as colour: right place = lime square, in the word but elsewhere =
+ * yellow circle, not in the word = dim square. */
+
+.pad.gs-pad { gap: 12px; }
+.gs-top { display: flex; align-items: center; gap: 8px; }
+.gs-top .gs-seg { flex: 1; min-width: 0; }
+.gs-seg button { min-height: 48px; padding: 0 6px; font-size: 0.92rem; white-space: nowrap; }
+.gs-help {
+  flex: none; width: 48px; height: 48px; padding: 0;
+  border: 2px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink);
+  font-family: var(--display); font-size: 1.3rem; line-height: 1;
+  transition: transform 0.08s ease;
+}
+.gs-help:active { transform: translateY(2px); }
+
+/* ── The board: six rows of five tiles, written right to left ─ */
+.gs-pad > .gs-wrap { flex: 1 1 0; min-height: 234px; display: flex; align-items: center; justify-content: center; }
+.gs-board { --t: 52px; direction: rtl; display: grid; gap: 6px; }
+.gs-row { display: grid; grid-template-columns: repeat(5, var(--t)); gap: 6px; }
+.gs-tile { width: var(--t); height: var(--t); perspective: 600px; }
+.gs-in {
+  position: relative; display: block; width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease; transition-delay: calc(var(--i) * 150ms);
+}
+.gs-tile.rev .gs-in { transform: rotateX(180deg); }
+.gs-tile.still .gs-in { transition: none; }
+.gs-f, .gs-b {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  padding-bottom: calc(var(--t) * 0.06);
+  border: 2px solid var(--line); border-radius: 14px;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  font-family: var(--text); font-weight: 900; font-size: calc(var(--t) * 0.5); line-height: 1;
+}
+.gs-f { background: var(--card); color: var(--ink); }
+.gs-row.now .gs-f { border-color: var(--purple); }
+.gs-tile.has .gs-f { background: var(--card2); border-color: var(--ink); }
+.gs-b { transform: rotateX(180deg); background: var(--bg2); color: var(--muted); }
+.gs-tile.ok .gs-b { background: var(--lime); border-color: var(--lime); color: var(--dark); box-shadow: 0 4px 0 var(--lime-d); }
+.gs-tile.mid .gs-b { background: var(--yellow); border-color: var(--yellow); color: var(--dark); border-radius: 50%; box-shadow: 0 4px 0 var(--yellow-d); }
+
+.gs-tile.pop { animation: gs-pop 0.15s ease; }
+.gs-row.shake { animation: gs-shake 0.4s ease; }
+.gs-row.win .gs-tile { animation: gs-jump 0.6s ease both; animation-delay: calc(var(--i) * 80ms); }
+
+/* ── Keyboard: the alphabet in order, nine keys to a row ───── */
+.gs-foot { display: flex; flex-direction: column; justify-content: center; }
+.gs-kb { direction: rtl; display: flex; flex-direction: column; gap: 6px; margin: 0 -10px; }
+.gs-kr { display: flex; gap: 5px; }
+.gs-k {
+  flex: 1 1 0; min-width: 0; height: 52px; padding: 0;
+  border: none; border-radius: 12px; background: var(--card2); color: var(--ink);
+  font-family: var(--text); font-weight: 800; font-size: 1.2rem; line-height: 1;
+  box-shadow: 0 4px 0 var(--card);
+  touch-action: manipulation;
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+.gs-k:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--card); }
+.gs-k.ok { background: var(--lime); color: var(--dark); box-shadow: 0 4px 0 var(--lime-d); }
+.gs-k.mid { background: var(--yellow); color: var(--dark); border-radius: 999px; box-shadow: 0 4px 0 var(--yellow-d); }
+.gs-k.no { background: var(--bg2); color: var(--muted); box-shadow: none; opacity: 0.55; }
+.gs-wide { flex: 1.5 1 0; }
+.gs-del { font-size: 1.3rem; }
+.gs-enter { background: var(--cyan); color: var(--dark); font-family: var(--display); font-weight: 400; font-size: 1.05rem; box-shadow: 0 4px 0 var(--cyan-d); }
+.gs-enter:active { box-shadow: 0 1px 0 var(--cyan-d); }
+
+/* ── After a game: result, countdown to the next word, what next ─ */
+.gs-after {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 22px; text-align: center;
+}
+.gs-res { font-family: var(--display); font-size: 1.45rem; line-height: 1.4; color: var(--ink); }
+.gs-next { font-size: 0.9rem; font-weight: 700; color: var(--muted); }
+.gs-clock {
+  display: inline-block; direction: ltr; unicode-bidi: isolate; margin: 0 4px; vertical-align: middle;
+  font-family: var(--display); font-weight: 400; font-size: 1.5rem; line-height: 1.2; color: var(--cyan);
+}
+.gs-btns { display: flex; gap: 10px; width: 100%; margin-top: 6px; }
+.gs-btns .btn { flex: 1; min-width: 0; padding: 0 10px; white-space: nowrap; }
+
+/* ── Sheets: the lost word, how to play, statistics ─────────── */
+.gs-word { direction: rtl; display: flex; justify-content: center; gap: 6px; margin: 2px 0 8px; }
+.gs-word span {
+  width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
+  border-radius: 14px; background: var(--lime); color: var(--dark); box-shadow: 0 4px 0 var(--lime-d);
+  font-family: var(--text); font-weight: 900; font-size: 1.5rem; line-height: 1;
+}
+.gs-how { display: flex; flex-direction: column; gap: 10px; margin: 2px 0 4px; }
+.gs-how > div { display: flex; align-items: center; gap: 12px; text-align: right; font-size: 0.92rem; font-weight: 700; line-height: 1.5; color: var(--ink); }
+.gs-mini {
+  flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid transparent; border-radius: 12px;
+  font-family: var(--text); font-weight: 900; font-size: 1.3rem; line-height: 1;
+}
+.gs-mini.ok { background: var(--lime); color: var(--dark); box-shadow: 0 3px 0 var(--lime-d); }
+.gs-mini.mid { background: var(--yellow); color: var(--dark); border-radius: 50%; box-shadow: 0 3px 0 var(--yellow-d); }
+.gs-mini.no { background: var(--bg2); border-color: var(--line); color: var(--muted); }
+
+.gs-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gs-nums > div { padding: 8px 2px; border-radius: 16px; background: var(--card2); text-align: center; font-size: 0.66rem; font-weight: 700; line-height: 1.4; color: var(--muted); }
+.gs-nums b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.5rem; line-height: 1.25; color: var(--ink); }
+.gs-dist { display: flex; flex-direction: column; gap: 6px; }
+.gs-line { display: flex; align-items: center; gap: 8px; }
+.gs-line > span { flex: none; width: 1.2rem; text-align: center; font-family: var(--display); font-size: 1.05rem; line-height: 1; color: var(--muted); }
+.gs-bar { flex: 1; min-width: 0; }
+.gs-bar i { display: block; min-width: 2.2rem; height: 26px; padding: 0 9px; border-radius: 8px; background: var(--card2); font-style: normal; text-align: end; }
+.gs-bar b { font-family: var(--display); font-weight: 400; font-size: 0.95rem; line-height: 26px; color: var(--ink); }
+.gs-line.me .gs-bar i { background: var(--lime); }
+.gs-line.me .gs-bar b { color: var(--dark); }
+
+/* ── Motion (transform and opacity only) ────────────────────── */
+@keyframes gs-pop { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes gs-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@keyframes gs-jump { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-16px); } 65% { transform: translateY(3px); } }
+
+/* short screens: a tighter keyboard leaves more room for the tiles */
+@media (max-height: 700px) {
+  .pad.gs-pad { gap: 8px; padding-top: 8px; }
+  .gs-seg button { min-height: 44px; }
+  .gs-help { width: 44px; height: 44px; }
+  .gs-kb { gap: 5px; }
+  .gs-k { height: 46px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-in { transition: none; }
+  .gs-tile, .gs-row { animation: none !important; }
+}

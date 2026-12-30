@@ -1,10 +1,15 @@
 /* Offline support: the app keeps working without internet once opened.
  * When you change any file, bump VERSION so phones pick up the new copy. */
-const VERSION = 'bagh-yad-v4';
+const VERSION = 'dopamine-v5';
 const CORE = [
   './',
   './index.html',
   './css/app.css',
+  './css/play.css',
+  './css/arcade.css',
+  './css/blocks.css',
+  './css/guess.css',
+  './css/english.css',
   './fonts/vazirmatn.woff2',
   './fonts/lalezar.ttf',
   './js/config.js',
@@ -12,15 +17,19 @@ const CORE = [
   './js/sudoku.js',
   './js/word-levels.js',
   './js/words.js',
-  './js/memory.js',
   './js/moves.js',
   './js/fit.js',
   './js/sleep.js',
+  './js/arcade.js',
+  './js/blocks.js',
+  './js/guess-words.js',
+  './js/guess.js',
+  './js/english-data.js',
+  './js/english.js',
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './media/placeholder.svg',
   './media/mike/head.webp',
   './cal/workout-08.ics',
   './cal/workout-10.ics',

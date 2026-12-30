@@ -10,9 +10,9 @@
 
   // in / hold / out / wait, in seconds
   const PATTERNS = [
-    { key: '46', n: '۱', title: 'نفس آرام', sub: 'دم ۴ ثانیه، بازدم ۶ ثانیه', note: 'ساده؛ برای شروع', c: '#3f9fb5', steps: [4, 0, 6, 0] },
-    { key: '478', n: '۲', title: 'نفس ۴ – ۷ – ۸', sub: 'دم ۴، نگه داشتن ۷، بازدم ۸', note: 'برای خواب', c: '#5a6fd6', steps: [4, 7, 8, 0] },
-    { key: 'box', n: '۳', title: 'نفس مربعی', sub: 'دم ۴، مکث ۴، بازدم ۴، مکث ۴', note: 'برای آرام کردن فکر', c: '#8a63d2', steps: [4, 4, 4, 4] },
+    { key: '46', n: '۱', title: 'نفس آرام', sub: 'دم ۴ ثانیه، بازدم ۶ ثانیه', note: 'ساده؛ برای شروع', c: '#4fe3ff', steps: [4, 0, 6, 0] },
+    { key: '478', n: '۲', title: 'نفس ۴ – ۷ – ۸', sub: 'دم ۴، نگه داشتن ۷، بازدم ۸', note: 'برای خواب', c: '#7f8cff', steps: [4, 7, 8, 0] },
+    { key: 'box', n: '۳', title: 'نفس مربعی', sub: 'دم ۴، مکث ۴، بازدم ۴، مکث ۴', note: 'برای آرام کردن فکر', c: '#b796ff', steps: [4, 4, 4, 4] },
   ];
   const PHASE = [
     ['دم', 'آرام از بینی نفس بکشید'],
@@ -183,11 +183,11 @@
 
         <h2 class="section-title">آرام کردن بدن</h2>
         <div class="opts">
-          <button class="opt relax" style="--i:3;--c:#2f8f83">
+          <button class="opt relax" style="--i:3;--c:#3fe08a">
             <span class="lv">🫧</span>
             <span class="opt-text"><b>شل کردن عضله‌ها</b><small>از پا تا سر، حدود ${fa(Math.round((LEAD + PARTS.length * (TENSE + RELEASE) + TAIL) / 60))} دقیقه؛ در تخت</small></span>
           </button>
-          ${App.fit && App.fit.open ? `<button class="opt stretch" style="--i:4;--c:#4b5fb5">
+          ${App.fit && App.fit.open ? `<button class="opt stretch" style="--i:4;--c:#7f8cff">
             <span class="lv">🧘</span>
             <span class="opt-text"><b>نرمش آرام قبل از خواب</b><small>هفت حرکت آرام، حدود ۵ دقیقه</small></span>
           </button>` : ''}

@@ -52,6 +52,7 @@
       max: s.max == null ? (s.level || 0) : s.max,
       stars: s.stars || {},
       found: s.found || [], hints: s.hints || {}, bonus: s.bonus || [], used: s.used || 0,
+      jar: s.jar || 0, free: s.free || 0,       // extra words fill a jar; a full jar pays a free hint
     };
     if (st.level >= LEVELS.length) st.level = LEVELS.length - 1;
     if (st.max >= LEVELS.length) st.max = LEVELS.length - 1;
@@ -61,6 +62,7 @@
     if (st.max > was && st.level === was && !st.found.length) openLevel(st.max);   // …so carry on with the first new one
   }
   const save = () => store.set(pkey('words'), st);
+  const JAR = 5;
   function openLevel(i) {
     st.level = i;
     st.found = []; st.hints = {}; st.bonus = []; st.used = 0;
@@ -87,7 +89,7 @@
     const s = el(`<section class="screen words">
       ${topbar('واژه‌چین', '<button class="chip map-btn">🗺️ مرحله‌ها</button>')}
       <div class="pad">
-        <div class="statbar"><span>مرحله‌ی <b>${fa(st.level + 1)}</b></span><span class="count"></span></div>
+        <div class="statbar"><span>مرحله‌ی <b>${fa(st.level + 1)}</b></span><span class="jar" aria-label="کلمه‌های اضافه"></span><span class="count"></span></div>
         <div class="slots"></div>
         <div class="current"></div>
         <div class="wheel-wrap"><div class="wheel"><svg></svg><button class="shuffle" aria-label="جابه‌جا کردن حروف">${SHUFFLE_ICON}</button></div></div>
@@ -139,6 +141,7 @@
     buildSlots();
     paintSel();
     paintCount();
+    paintJar();
     layoutWheel();
     Buddy.watch(true);
     if (!st.found.length) setTimeout(() => Buddy.say('start', { chance: 0.6 }), 500);
@@ -146,6 +149,16 @@
 
   function paintCount() {
     countEl.innerHTML = `<b>${fa(st.found.length)}</b> از <b>${fa(L.words.length)}</b> کلمه`;
+  }
+
+  // The jar of extra words, and the free hints it has paid out.
+  function paintJar() {
+    const jar = root.querySelector('.jar'), btn = root.querySelector('.tool.hint');
+    if (!jar || !btn) return;
+    let dots = '';
+    for (let i = 0; i < JAR; i++) dots += `<i class="${i < st.jar ? 'on' : ''}"></i>`;
+    jar.innerHTML = dots + '<em>🎁</em>';
+    btn.innerHTML = st.free ? `💡 راهنما <em class="free">${fa(st.free)} رایگان</em>` : '💡 راهنما';
   }
 
   // ── Wheel layout ───────────────────────────────────────────
@@ -175,7 +188,7 @@
     const pts = sel.map((i) => centers[i]).filter(Boolean);
     if (drag && drag.active && pointerPos && pts.length) pts.push(pointerPos);
     svg.innerHTML = pts.length > 1
-      ? `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#eeb23e" stroke-opacity=".85" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`
+      ? `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#ffd93b" stroke-opacity=".9" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`
       : '';
   }
 
@@ -335,10 +348,21 @@
     }
     if (L.bonus.includes(w)) {
       if (!st.bonus.includes(w)) {
-        st.bonus.push(w); save();
-        Sound.good();
+        st.bonus.push(w);
+        st.jar++;
+        const full = st.jar >= JAR;
+        if (full) { st.jar = 0; st.free++; }
+        save();
+        paintJar();
         FX.burstAt(curEl, { count: 10, power: 150, size: 7 });
-        if (!Buddy.say('bonus', { gap: 2500 })) toast('👏 این هم یک کلمه‌ی درست است!', 'good');
+        if (full) {
+          Sound.great();
+          FX.burstAt(root.querySelector('.jar'), { count: 22, power: 200 });
+          toast('🎁 شیشه پر شد: یک راهنمای رایگان!', 'good');
+        } else {
+          Sound.good();
+          if (!Buddy.say('bonus', { gap: 2500 })) toast('👏 این هم یک کلمه‌ی درست است!', 'good');
+        }
       } else {
         toast('این کلمه را قبلاً گفته‌اید');
       }
@@ -361,7 +385,8 @@
     let k = 0;
     while (shown.includes(k)) k++;
     shown.push(k);
-    st.used++;
+    if (st.free) st.free--; else st.used++;      // a free hint does not cost a star
+    paintJar();
     Sound.good();
     const box = slotMap[w].boxes[k];
     box.textContent = [...w][k];
@@ -425,7 +450,7 @@
         </div>
         <div class="map" style="height:${H}px">
           <svg viewBox="0 0 300 ${H}" preserveAspectRatio="none">
-            <path d="${d}" fill="none" stroke="#d9cfb4" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 22"/>
+            <path d="${d}" fill="none" stroke="#4a3d94" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 22"/>
           </svg>
           ${pts.map((p, k) => {
             const i = from + k, stars = st.stars[i] || 0;
