@@ -1,0 +1,187 @@
+/* تمرین با ریتم — the screen a routine runs on: a neon lane under a stage. The lane,
+ * the tiles and the lights are drawn on a canvas (js/workout.js); this file styles
+ * what sits on top of it. */
+.wk {
+  position: fixed; inset: 0; z-index: 15; max-width: 520px; min-height: 0; margin: 0 auto; overflow: hidden;
+  background: #060316; animation: none; --lv: #4fe3ff;
+}
+.wk-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wk-fig {
+  position: absolute; z-index: 1; pointer-events: none; transform-origin: 50% 97.2%;
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 14px var(--lv));
+}
+.wk.lite .wk-fig { filter: none; }
+.wk-fig.pop { animation: wkPop 0.36s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes wkPop { 0% { transform: scale(0.82); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* top: close, the name of the move, music */
+.wk-hud { position: absolute; z-index: 2; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 8px) 12px 0; }
+.wk-bar { display: flex; align-items: center; gap: 10px; }
+.wk-ib {
+  flex: none; width: 46px; height: 46px; padding: 0; border-radius: 16px; display: grid; place-items: center;
+  border: 2px solid var(--line); background: rgba(27, 20, 70, 0.88); color: #fff; box-shadow: 0 3px 0 var(--edge);
+}
+.wk-ib:active { transform: translateY(3px); box-shadow: none; }
+.wk-note.off { color: var(--muted); opacity: 0.6; }
+.wk-note.off svg { filter: grayscale(1); }
+.wk-plate {
+  flex: 1; min-width: 0; padding: 5px 12px 6px; border-radius: 18px; text-align: center; background: #0b0820;
+  border: 3px solid var(--cyan);
+  box-shadow: inset 0 0 0 3px #0b0820, inset 0 0 0 5.5px var(--pink), 0 0 22px -5px var(--cyan);
+}
+.wk-plate b {
+  display: block; font-family: var(--display); font-weight: 400; font-size: 1.42rem; line-height: 1.3; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 14px rgba(255, 255, 255, 0.4);
+}
+.wk-plate.long b { font-size: 1.08rem; line-height: 1.7; }
+.wk-plate small { display: block; font-size: 0.66rem; font-weight: 800; line-height: 1.4; color: var(--yellow); }
+.wk-segs { display: flex; gap: 4px; margin-top: 10px; }
+.wk-segs i { height: 7px; min-width: 3px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.17); }
+.wk-segs u { display: block; width: 0; height: 100%; border-radius: 4px; background: var(--c); box-shadow: 0 0 8px var(--c); }
+
+/* the level on one side, the count of reps on the other */
+.wk-lv {
+  position: absolute; z-index: 2; right: 12px; padding: 1px 12px 2px; border-radius: 12px;
+  font-family: var(--display); font-size: 1rem; line-height: 1.5; color: #fff; white-space: nowrap;
+  background: rgba(11, 8, 32, 0.82); border: 2.5px solid var(--lv); box-shadow: 0 0 16px -3px var(--lv);
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+.wk.boss .wk-lv { animation: wkThrob 0.45s ease-in-out infinite alternate; }
+@keyframes wkThrob { to { transform: scale(1.08); } }
+.wk-reps { position: absolute; z-index: 2; left: 14px; min-width: 52px; text-align: center; line-height: 1; pointer-events: none; }
+.wk-reps b {
+  display: block; font-family: var(--display); font-weight: 400; font-size: 2.5rem; line-height: 1; color: #fff;
+  -webkit-text-stroke: 6px var(--dark); paint-order: stroke fill; text-shadow: 0 0 16px var(--lv);
+}
+.wk-reps small { font-size: 0.62rem; font-weight: 800; color: #fff; text-shadow: 0 1px 0 var(--dark), 0 0 6px var(--dark); }
+.wk-reps.tick b { animation: wkTick 0.26s ease-out; }
+@keyframes wkTick { 0% { transform: scale(1.5); color: var(--yellow); } 100% { transform: none; } }
+.wk[data-phase="rest"] .wk-reps, .wk[data-phase="count"] .wk-reps, .wk-reps.none { opacity: 0; }
+
+/* the muscles this move works, named under the level; they glow on Mike too */
+.wk-mus { position: absolute; z-index: 2; right: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+.wk-mus i {
+  display: flex; align-items: center; gap: 5px; padding: 0 9px 0 8px; border-radius: 10px; font-style: normal;
+  font-size: 0.7rem; font-weight: 800; line-height: 1.6; color: #fff; white-space: nowrap;
+  background: rgba(11, 8, 32, 0.8); border: 1.5px solid rgba(255, 96, 74, 0.8);
+}
+.wk-mus i::before {
+  content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff4e34; box-shadow: 0 0 8px 1px #ff2a2a;
+  animation: wkBurn 0.5s ease-in-out infinite alternate;
+}
+@keyframes wkBurn { to { transform: scale(1.35); } }
+.wk-mus.cool i { border-color: rgba(96, 240, 255, 0.75); }
+.wk-mus.cool i::before { background: #60f0ff; box-shadow: 0 0 8px 1px #37e6ff; animation-duration: 1.4s; }
+
+/* between moves: what comes next, and how to do it */
+.wk-card {
+  position: absolute; z-index: 2; left: 16px; right: 16px; padding: 9px 14px 11px; border-radius: 22px; overflow: hidden;
+  text-align: center; background: rgba(11, 8, 32, 0.88); border: 2.5px solid var(--lv); box-shadow: 0 0 26px -8px var(--lv);
+  opacity: 0; transform: translateY(12px) scale(0.97); pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.wk[data-phase="rest"] .wk-card { opacity: 1; transform: none; }
+.wk-card i {
+  position: absolute; top: 8px; left: 10px; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; display: grid; place-items: center;
+  font-family: var(--display); font-style: normal; font-size: 1.3rem; line-height: 1; color: var(--dark); background: var(--lv); box-shadow: 0 0 14px -2px var(--lv);
+}
+.wk-card small { display: block; font-size: 0.68rem; font-weight: 800; color: var(--muted); }
+.wk-card b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.5rem; line-height: 1.35; color: var(--yellow); }
+.wk-card p { font-size: 0.82rem; line-height: 1.7; color: #fff; }
+.wk-card em { display: block; margin-top: 3px; font-style: normal; font-size: 0.74rem; font-weight: 800; line-height: 1.6; color: #ff9a86; }
+.wk-card.cool em { color: #8cf3ff; }
+
+/* the big words: a new level, a cheer */
+.wk-shout { position: absolute; z-index: 3; left: 0; right: 0; text-align: center; pointer-events: none; opacity: 0; --c: var(--yellow); }
+.wk-shout b {
+  display: inline-block; font-family: var(--display); font-weight: 400; font-size: 2.5rem; line-height: 1.2; color: var(--c); white-space: nowrap;
+  -webkit-text-stroke: 9px var(--dark); paint-order: stroke fill; text-shadow: 0 0 26px var(--c);
+}
+.wk-shout.big b { font-size: 3.7rem; }
+.wk-shout.on { animation: wkShout 1.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.wk-shout.big.on { animation-duration: 1.9s; }
+@keyframes wkShout {
+  0% { opacity: 0; transform: scale(0.3) rotate(-6deg); }
+  14% { opacity: 1; transform: scale(1.12) rotate(2deg); }
+  24%, 72% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: translateY(-34px) scale(1.06); }
+}
+/* the mascot jumps in for a new level */
+.wk-pal { position: absolute; z-index: 3; left: 6px; bottom: 30%; width: 104px; pointer-events: none; opacity: 0; }
+.wk-pal svg { width: 100%; height: auto; }
+.wk-pal.on { animation: wkPal 1.9s ease both; }
+@keyframes wkPal {
+  0% { opacity: 0; transform: translateX(-130%) rotate(-20deg); }
+  16%, 76% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(-130%) rotate(-20deg); }
+}
+
+/* bottom: slower, back, pause, on, faster */
+.wk-ctrl {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; direction: ltr;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 8px 10px calc(env(safe-area-inset-bottom) + 12px);
+}
+.wk-cb {
+  flex: none; width: 54px; height: 54px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid var(--line); background: rgba(27, 20, 70, 0.92); color: #fff; box-shadow: 0 4px 0 var(--edge);
+}
+.wk-cb.main {
+  width: 70px; height: 70px; border: none; color: var(--dark);
+  background: linear-gradient(180deg, #9af1ff, var(--cyan)); box-shadow: 0 5px 0 var(--cyan-d), 0 0 28px -6px var(--cyan);
+}
+.wk-cb:active { transform: translateY(4px); box-shadow: none; }
+.wk-sp {
+  flex: none; width: 60px; padding: 0; border: none; background: none; display: flex; flex-direction: column; align-items: center;
+  font-size: 0.6rem; font-weight: 800; line-height: 1.3; color: #fff; text-shadow: 0 1px 0 var(--dark), 0 0 6px var(--dark);
+}
+.wk-sp b { font-size: 1.5rem; line-height: 1.25; }
+.wk-sp:active { transform: scale(0.9); }
+
+/* paused, and the question at the end */
+.wk-pause, .wk-end {
+  position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 22px;
+  background: rgba(6, 3, 22, 0.8); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  animation: wkFade 0.2s ease both;
+}
+.wk-pause[hidden], .wk-end[hidden] { display: none; }
+@keyframes wkFade { from { opacity: 0; } }
+.wk-sheet {
+  width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 12px; padding: 20px 18px 18px;
+  border-radius: 30px; text-align: center; background: var(--bg2); border: 2.5px solid var(--lv); box-shadow: 0 0 40px -10px var(--lv);
+}
+.wk-sheet h2 { font-family: var(--display); font-weight: 400; font-size: 2.1rem; line-height: 1.2; color: var(--yellow); }
+.wk-sheet p { font-size: 0.9rem; font-weight: 700; color: var(--muted); }
+.wk-sheet .btn { width: 100%; }
+.wk-feel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.wk-feel button {
+  min-height: 96px; padding: 6px 2px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 2px solid var(--line); background: var(--card2); box-shadow: 0 5px 0 var(--edge);
+}
+.wk-feel button:active { transform: translateY(4px); box-shadow: none; }
+.wk-feel b { font-size: 2.1rem; line-height: 1.2; }
+.wk-feel span { font-size: 0.78rem; font-weight: 800; color: #fff; }
+
+/* before sleep: no fireworks */
+.wk.calm .wk-fig { filter: drop-shadow(0 0 12px var(--lv)); }
+
+/* short phones */
+@media (max-height: 700px) {
+  .wk-plate b { font-size: 1.25rem; }
+  .wk-ib { width: 42px; height: 42px; }
+  .wk-cb { width: 48px; height: 48px; }
+  .wk-cb.main { width: 60px; height: 60px; }
+  .wk-ctrl { padding-top: 4px; padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+  .wk-reps b { font-size: 2rem; }
+  .wk-card { padding: 7px 12px 9px; }
+  .wk-card b { font-size: 1.25rem; }
+  .wk-card p { font-size: 0.75rem; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .wk-shout b { font-size: 2.1rem; }
+  .wk-shout.big b { font-size: 3rem; }
+  .wk-pal { width: 84px; }
+  .wk-mus i { font-size: 0.64rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-shout.on, .wk-pal.on { animation-duration: 0.01s; }
+  .wk-mus i::before { animation: none; }
+}

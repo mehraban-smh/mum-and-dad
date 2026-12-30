@@ -1,6 +1,6 @@
 /* ورزش — walking (a timer or "I already walked"), and routines in three kinds
  * (stretching, strength with body weight, and getting the heart going), each in
- * several levels, shown move by move with a countdown. Everything is kept on
+ * several levels, run on the beat with music (the screen for that is workout.js). Everything is kept on
  * the phone, per player: minutes and steps per day, this week's total, a year of
  * history with charts, and badges. During a walk the phone's motion sensor counts
  * steps for as long as the app stays on screen. */
@@ -24,51 +24,53 @@
 
   // A routine runs: warm → list (as many rounds as it says) → cool.
   // An entry is the name of a move, or [move, seconds] to change how long it runs.
+  // bpm: the tempo of its music · hard: 1 = strength moves end on a held pose, 2 = they also speed up near the end
   const LEVELS = [
-    { key: 'l1', g: 'stretch', n: '۱', title: 'نشسته روی صندلی', note: 'آسان', c: '#3fe08a',
+    { key: 'l1', bpm: 84, g: 'stretch', n: '۱', title: 'نشسته روی صندلی', note: 'آسان', c: '#3fe08a',
       need: 'یک صندلی محکم و بدون چرخ لازم است.',
       list: ['breathe', 'neckTilt', 'neckTurn', 'shrug', 'sideReach', 'kneeExt', 'ankle', 'sitMarch', 'hamstring'] },
-    { key: 'l2', g: 'stretch', n: '۲', title: 'ایستاده، با کمک صندلی', note: 'متوسط', c: '#ffd93b',
+    { key: 'l2', bpm: 86, g: 'stretch', n: '۲', title: 'ایستاده، با کمک صندلی', note: 'متوسط', c: '#ffd93b',
       need: 'یک صندلی محکم کنار خود بگذارید تا آن را بگیرید.',
       list: ['march', 'heelRaise', 'sideLeg', 'backLeg', 'squat', 'sitStand', 'calf', 'sideBend', 'shoulder', 'breatheUp'] },
-    { key: 'l3', g: 'stretch', n: '۳', title: 'تعادل و قدرت', note: 'کامل‌تر', c: '#ff4d6a',
+    { key: 'l3', bpm: 88, g: 'stretch', n: '۳', title: 'تعادل و قدرت', note: 'کامل‌تر', c: '#ff4d6a',
       need: 'یک صندلی محکم و یک دیوار خالی لازم است.',
       list: ['march', 'armCircles', 'wallPush', 'squat', 'sitStand', 'heelRaise', 'oneLeg', 'sideLeg', 'backLeg', 'calf', 'hamstring', 'sideBend', 'shoulder', 'breatheUp'] },
-    { key: 'l4', g: 'stretch', n: '۴', title: 'کشش روی زمین', note: 'با زیرانداز', c: '#9a6bff',
+    { key: 'l4', bpm: 84, g: 'stretch', n: '۴', title: 'کشش روی زمین', note: 'با زیرانداز', c: '#9a6bff',
       need: 'یک زیرانداز یا فرش نرم لازم است.',
       list: ['breatheUp', 'sideBend', 'foldStand', 'seatedFold', 'kneeHug', 'bridge', 'cobra', 'childPose'] },
 
-    { key: 's1', g: 'power', n: '۱', title: 'شروع', note: 'مبتدی', c: '#3fe08a', rest: 8,
+    { key: 's1', bpm: 100, hard: 1, g: 'power', n: '۱', title: 'شروع', note: 'مبتدی', c: '#3fe08a', rest: 8,
       need: 'یک صندلی محکم، یک دیوار خالی و یک زیرانداز لازم است.',
       warm: ['marchFree'], list: ['sitStand', 'wallPush', 'calfRaise', 'bridge', 'birdDog', ['wallSit', 20]], cool: ['breatheUp'] },
-    { key: 's2', g: 'power', n: '۲', title: 'قوی‌تر', note: 'متوسط', c: '#ffd93b', rest: 10, rounds: 2,
+    { key: 's2', bpm: 104, hard: 2, g: 'power', n: '۲', title: 'قوی‌تر', note: 'متوسط', c: '#ffd93b', rest: 10, rounds: 2,
       need: 'یک صندلی محکم که به دیوار تکیه دارد، و یک زیرانداز لازم است.',
       warm: ['marchFree', 'armCircles'], list: ['fullSquat', 'inclinePush', 'lunge', 'standCrunch', 'bridge', ['plank', 20], 'superman'], cool: ['foldStand', 'breatheUp'] },
-    { key: 's3', g: 'power', n: '۳', title: 'پیشرفته', note: 'سخت', c: '#ff4d6a', rest: 12, rounds: 2,
+    { key: 's3', bpm: 108, hard: 2, g: 'power', n: '۳', title: 'پیشرفته', note: 'سخت', c: '#ff4d6a', rest: 12, rounds: 2,
       need: 'یک صندلی محکم که به دیوار تکیه دارد، یک دیوار خالی و یک زیرانداز لازم است.',
       warm: ['marchFree', 'armCircles'], list: ['fullSquat', 'kneePush', 'lunge', 'chairDip', ['plank', 30], 'crunch', 'sideLunge', ['wallSit', 30]],
       cool: ['cobra', 'childPose', 'breatheUp'] },
-    { key: 's4', g: 'power', n: '۴', title: 'خیلی پیشرفته', note: 'خیلی سخت', c: '#9a6bff', rest: 15, rounds: 3,
+    { key: 's4', bpm: 112, hard: 2, g: 'power', n: '۴', title: 'خیلی پیشرفته', note: 'خیلی سخت', c: '#9a6bff', rest: 15, rounds: 3,
       need: 'یک صندلی محکم که به دیوار تکیه دارد، یک دیوار خالی و یک زیرانداز لازم است.',
       warm: ['stepJack', 'armCircles'], list: ['sumoSquat', 'pushUp', 'lunge', 'climber', 'chairDip', 'legRaise', ['plank', 45], ['wallSit', 45]],
       cool: ['foldStand', 'cobra', 'childPose', 'breatheUp'] },
 
-    { key: 'c1', g: 'cardio', n: '۱', title: 'آرام', note: 'بدون پرش', c: '#3fe08a', rest: 8, rounds: 2,
+    { key: 'c1', bpm: 118, g: 'cardio', n: '۱', title: 'آرام', note: 'بدون پرش', c: '#3fe08a', rest: 8, rounds: 2,
       need: 'کمی جای خالی و یک کفش راحت لازم است.',
       list: ['marchFree', 'sideStep', 'stepJack', 'punches'], cool: ['breatheUp'] },
-    { key: 'c2', g: 'cardio', n: '۲', title: 'تند', note: 'با پرش', c: '#ffd93b', rest: 10, rounds: 2,
+    { key: 'c2', bpm: 124, hard: 1, g: 'cardio', n: '۲', title: 'تند', note: 'با پرش', c: '#ffd93b', rest: 10, rounds: 2,
       need: 'کمی جای خالی و یک کفش راحت لازم است.',
       warm: ['marchFree'], list: ['highKnees', 'sideStep', 'jack', 'punches', 'buttKick'], cool: ['foldStand', 'breatheUp'] },
-    { key: 'c3', g: 'cardio', n: '۳', title: 'خیلی تند', note: 'نفس‌گیر', c: '#ff4d6a', rest: 15, rounds: 3,
+    { key: 'c3', bpm: 130, hard: 2, g: 'cardio', n: '۳', title: 'خیلی تند', note: 'نفس‌گیر', c: '#ff4d6a', rest: 15, rounds: 3,
       need: 'کمی جای خالی، یک کفش راحت و یک زیرانداز لازم است.',
       warm: ['marchFree', 'stepJack'], list: ['jack', 'highKnees', 'climber', 'buttKick', 'punches', 'fullSquat'], cool: ['foldStand', 'breatheUp'] },
 
     // Opened from the sleep section, not listed here.
-    { key: 'z1', g: 'sleep', n: '🌙', title: 'نرمش آرام قبل از خواب', note: 'خیلی آرام', c: '#7f8cff',
+    { key: 'z1', bpm: 64, g: 'sleep', n: '🌙', title: 'نرمش آرام قبل از خواب', note: 'خیلی آرام', c: '#7f8cff',
       need: 'لبه‌ی تخت یا یک صندلی محکم. دو حرکت آخر را می‌توانید روی تخت انجام دهید.',
       list: ['neckTilt', 'shrug', 'sideReach', 'hamstring', 'kneeHug', 'childPose', 'breathe'] },
   ];
   const groupOf = (lv) => GROUPS.find((g) => g.key === lv.g) || NIGHT;
+  const STYLE = { stretch: 'chill', power: 'power', cardio: 'cardio', sleep: 'night' };   // the kind of music
   const restOf = (lv) => lv.rest || READY;
   const entry = (e) => (Array.isArray(e) ? { id: e[0], secs: e[1] } : { id: e, secs: M.EX[e].secs });
   // Every move of a routine, in the order it is done.
@@ -232,7 +234,7 @@
   };
 
   // ── Screen state ───────────────────────────────────────────
-  let root = null, figs = [], ticker = null, wake = null, player = null;
+  let root = null, figs = [], ticker = null, wake = null;
   let opening = null, cameFrom = null;         // a routine another section asked for, and where to go back to
 
   function clear() {
@@ -240,7 +242,7 @@
     ticker = null;
     figs.forEach((f) => f.stop());
     figs = [];
-    if (player) { player = null; keepAwake(false); }
+    App.workout.stop();
   }
   function mount(r) {
     root = r;
@@ -264,7 +266,7 @@
     } catch (e) { wake = null; }
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && ((player && !player.paused) || Ped.on)) keepAwake(true);
+    if (!document.hidden && Ped.on) keepAwake(true);
   });
 
   function sheet(html) {
@@ -703,153 +705,45 @@
     window.scrollTo(0, 0);
   }
 
-  // ── A routine: move by move ────────────────────────────────
+  // ── A routine: on the beat, with music ─────────────────────
+  // The screen itself is in workout.js. Here the routine is handed over, and what
+  // was done is written down afterwards.
   function play(li) {
     clear();
-    const lv = LEVELS[li], g = groupOf(lv), steps = seq(lv), last = steps.length - 1, rest = restOf(lv);
-    const P = player = { i: 0, phase: 'ready', left: 0, paused: false, skipped: 0, done: 0, doneSecs: 0, flipped: false, fig: null, sec: 0, at: performance.now() };
-    keepAwake(true);
-    root.innerHTML = '';
-    const scr = el(`<section class="screen fit player">
-      ${topbar(lv.g === 'sleep' ? g.tab : g.tab + ' ' + lv.n, '<button class="chip quit">پایان</button>')}
-      <div class="pad">
-        <div class="statbar"><span class="pos"></span><span class="phase"></span></div>
-        <div class="progress"><i></i></div>
-        <div class="fig-card"><div class="fig-box"></div><div class="flip-note">🔄 حالا طرف دیگر</div></div>
-        <h2 class="ex-name"></h2>
-        <p class="ex-text"></p>
-        <div class="ctrl">
-          <button class="tool prev">قبلی</button>
-          <button class="count" aria-label="مکث یا ادامه"><span class="count-ring"><b></b></span><small></small></button>
-          <button class="tool next">بعدی</button>
-        </div>
-      </div>
-    </section>`);
-    const q = (sel) => scr.querySelector(sel);
-    const box = q('.fig-box'), card = q('.fig-card'), note = q('.flip-note'), ring = q('.count-ring');
-    const ex = () => M.EX[steps[P.i].id];
-    const secs = () => steps[P.i].secs;
-
-    function paint() {
-      const total = (P.phase === 'ready' ? rest : secs()) * 1000;
-      ring.style.setProperty('--p', Math.max(0, Math.min(1, P.left / total)));
-      ring.classList.toggle('ready', P.phase === 'ready');
-      ring.classList.toggle('paused', P.paused);
-      q('.count-ring b').textContent = P.paused ? '▶' : fa(Math.max(0, Math.ceil(P.left / 1000)));
-      q('.count small').textContent = P.paused ? 'ادامه' : 'مکث';
-      q('.phase').textContent = P.paused ? 'مکث' : P.phase === 'ready' ? (P.i && rest >= 10 ? 'استراحت…' : 'آماده شوید…') : 'همین‌طور ادامه بدهید';
-    }
-    function show() {
-      if (P.fig) { P.fig.stop(); figs = figs.filter((f) => f !== P.fig); }
-      P.fig = M.mount(box, steps[P.i].id);
-      P.fig.pause(P.paused);
-      figs.push(P.fig);
-      P.phase = 'ready';
-      P.left = rest * 1000;
-      P.flipped = false;
-      P.sec = rest + 1;
-      note.classList.remove('show');
-      q('.ex-name').textContent = ex().name;
-      q('.ex-text').textContent = ex().text;
-      const st = steps[P.i];
-      q('.pos').innerHTML = `حرکت <b>${fa(P.i + 1)}</b> از <b>${fa(steps.length)}</b>` +
-        (st.part === 'warm' ? ' · گرم کردن' : st.part === 'cool' ? ' · سرد کردن' : lv.rounds > 1 ? ` · دور <b>${fa(st.round)}</b>` : '');
-      q('.progress i').style.width = Math.round(100 * P.i / steps.length) + '%';
-      paint();
-    }
-    function next() { if (P.i < last) { P.i++; show(); } else finish(); }
-
-    function finish() {
-      const mins = Math.max(1, Math.round(P.doneSecs / 60)), done = P.done, skipped = P.skipped;
-      clear();
-      if (done < 2) { toast('این بار ثبت نشد'); return renderLevel(li); }
-      const name = lv.g === 'sleep' ? lv.title : `${g.title}، سطح ${lv.n}`;
+    const lv = LEVELS[li], g = groupOf(lv);
+    const log = (mins, whole) => {
       const d = data(), k = dayKey(), t = dayOf(d, k);
       t.c = (t.c || (t.x || 0) * KCAL_STRETCH) + mins * g.kcal;
       t.x += mins;
-      t.n += 1;
+      if (whole) { t.n += 1; d.done[lv.key] = (d.done[lv.key] || 0) + 1; }
       d.days[k] = t;
-      d.done[lv.key] = (d.done[lv.key] || 0) + 1;
       save(d);
-      q('.progress i').style.width = '100%';
-      reward({
-        game: 'fit', praise: 'fitPraise',
-        stars: skipped === 0 ? 3 : skipped <= 2 ? 2 : 1,
-        stats: [['حرکت', fa(done)], ['دقیقه', fa(mins)], ['کالری (تقریبی)', num(mins * g.kcal)]],
-        share: sp(`${g.word} «${name}» را تمام کردم! 💪`, `با هم ${g.word} «${name}» را تمام کردیم! 💪`),
-        nextLabel: 'باشه',
-        onNext: leave,
-      });
-    }
-
-    ticker = setInterval(() => {
-      const now = performance.now(), dt = Math.min(250, now - P.at);
-      P.at = now;
-      if (P.paused || document.hidden || document.querySelector('.overlay, .sheet')) return;
-      P.left -= dt;
-      const sec = Math.ceil(P.left / 1000);
-      if (sec !== P.sec && sec > 0 && sec <= 3) Sound.pluck(P.phase === 'ready' ? 660 : 523, { dur: 0.08, vol: 0.06, type: 'sine' });
-      P.sec = sec;
-      if (P.phase === 'go' && ex().sides && !P.flipped && P.left <= secs() * 500) {
-        P.flipped = true;
-        P.fig.flip(true);
-        note.classList.add('show');
-        Sound.soft();
-        setTimeout(() => note.classList.remove('show'), 4500);
-      }
-      if (P.left <= 0) {
-        if (P.phase === 'ready') {
-          P.phase = 'go';
-          P.left = secs() * 1000;
-          Sound.good();
-        } else {
-          P.done++;
-          P.doneSecs += secs();
-          Sound.great();
-          FX.burstAt(card, { count: 14 });
-          if (P.i < last) Buddy.say('move', { chance: 0.6, gap: 9000 });
-          return next();
-        }
-      }
-      paint();
-    }, 100);
-
-    q('.count').onclick = () => {
-      P.paused = !P.paused;
-      P.fig.pause(P.paused);
-      keepAwake(!P.paused);
-      Sound.tap();
-      paint();
     };
-    q('.next').onclick = () => {
-      Sound.tap();
-      if (P.phase === 'go') {
-        const spent = secs() - P.left / 1000;
-        if (P.left > 5000) P.skipped++; else P.done++;
-        P.doneSecs += Math.max(0, spent);
-      } else P.skipped++;
-      next();
-    };
-    q('.prev').onclick = () => { Sound.tap(); if (P.i > 0) P.i--; show(); };
-    q('.quit').onclick = () => {
-      Sound.tap();
-      const mins = Math.round(P.doneSecs / 60);
-      clear();
-      if (mins >= 1) {
-        const d = data(), k = dayKey(), t = dayOf(d, k);
-        t.c = (t.c || (t.x || 0) * KCAL_STRETCH) + mins * g.kcal;
-        t.x += mins;
-        d.days[k] = t;
-        save(d);
-        toast(`${fa(mins)} دقیقه ${g.word} ثبت شد`, 'good');
-      }
-      leave();
-    };
-
-    root.appendChild(scr);
-    window.scrollTo(0, 0);
-    show();
-    setTimeout(() => Buddy.say('start', { chance: 0.7 }), 700);
+    App.workout.play({
+      root, key: lv.key, steps: seq(lv), rest: restOf(lv), rounds: lv.rounds || 1,
+      bpm: lv.bpm || 100, style: STYLE[lv.g] || 'power', hard: lv.hard || 0,
+      onDone(r) {
+        if (r.done < 2) { toast('این بار ثبت نشد'); return renderLevel(li); }
+        const mins = Math.max(1, Math.round(r.secs / 60));
+        const name = lv.g === 'sleep' ? lv.title : `${g.title}، سطح ${lv.n}`;
+        log(mins, true);
+        root.innerHTML = '';
+        if (r.next) setTimeout(() => toast(r.next === 'faster' ? 'دفعه‌ی بعد کمی تندتر' : 'دفعه‌ی بعد کمی آرام‌تر', 'good'), 900);
+        reward({
+          game: 'fit', praise: 'fitPraise',
+          stars: r.skipped === 0 ? 3 : r.skipped <= 2 ? 2 : 1,
+          stats: [['تکرار', num(r.reps)], ['دقیقه', fa(mins)], ['کالری (تقریبی)', num(mins * g.kcal)]],
+          share: sp(`${g.word} «${name}» را تمام کردم! 💪`, `با هم ${g.word} «${name}» را تمام کردیم! 💪`),
+          nextLabel: 'باشه',
+          onNext: leave,
+        });
+      },
+      onQuit(r) {
+        const mins = Math.round(r.secs / 60);
+        if (mins >= 1) { log(mins, false); toast(`${fa(mins)} دقیقه ${g.word} ثبت شد`, 'good'); }
+        leave();
+      },
+    });
   }
 
   // What the home screen needs to know.

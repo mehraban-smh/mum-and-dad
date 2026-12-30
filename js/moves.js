@@ -1,7 +1,9 @@
 /* The figure that shows each exercise — Mike — and the exercises themselves.
  * A pose is a few numbers: where the hips are, how far the body leans, and
  * where the hands and feet go. The figure is redrawn smoothly between poses,
- * so the only picture file is Mike's head (media/mike/head.webp). */
+ * so the only picture file is Mike's head (media/mike/head.webp). His body is
+ * drawn here: an athlete's build with every muscle on it, and the muscles an
+ * exercise works light up. */
 (function () {
   'use strict';
   const D = Math.PI / 180;
@@ -9,11 +11,12 @@
   const TH = 38, SH = 38, UA = 27, FA = 25, TORSO = 50;
   const HIP_Y = GY - TH - SH;
   const LINE = 1.15;                           // the dark outline around every part
-  const ARM_R = [4, 3.5, 2.9], LEG_R = [6.3, 5, 3.6];   // limb thickness at each joint
   const K = {
     ink: '#15110f', skin: '#fdcda9', skinFar: '#e0a57d', neck: '#f4b88f',
-    shirt: '#2b2826', shirtFar: '#1c1a19', collar: '#4d4845', logo: '#f2f0ec',
-    leg: '#4b5261', legFar: '#2e333e', shoe: '#2d2a29', shoeFar: '#1e1c1b', sole: '#ece7df', soleFar: '#b9b3a8',
+    body: '#efb38b', bodyFar: '#cd8f68',           // the skin between the muscles, a shade darker than the muscles themselves
+    light: '#fff1e4', groove: '#c5835c',
+    shorts: '#2a2937', shortsFar: '#1b1a24', band: '#f2f0ec',
+    shoe: '#2d2a29', shoeFar: '#1e1c1b', sole: '#ece7df', soleFar: '#b9b3a8',
     wood: '#dba856', woodDark: '#b98229', woodLight: '#ecc98a', mat: '#12a19a', matDark: '#0b7f7b',
   };
 
@@ -45,7 +48,7 @@
     const right = [Math.cos(p.t * D), Math.sin(p.t * D)];
     const neck = add(hip, up, TORSO);
     const sc = add(hip, up, TORSO - 7 + p.shrug);
-    const sw = front ? 15 : 0, hw = front ? 8.5 : 0;
+    const sw = front ? 23 : 0, hw = front ? 11 : 0;
     const S = { R: add(sc, right, sw), L: add(sc, right, -sw) };
     const H = { R: [hip[0] + hw, hip[1]], L: [hip[0] - hw, hip[1]] };
     const out = { hip, up, neck, S, H, arm: {}, leg: {}, foot: {} };
@@ -76,33 +79,84 @@
   // A filled shape with the dark outline around it.
   const inked = (d, col) =>
     `<path d="${d}" fill="${K.ink}" stroke="${K.ink}" stroke-width="${2 * LINE}" stroke-linejoin="round"/><path d="${d}" fill="${col}"/>`;
-  const circ = (c, r) => `M${n1(c[0] - r)} ${n1(c[1])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-  function taper(a, b, ra, rb) {
-    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-    return 'M' + pt([a[0] + nx * ra, a[1] + ny * ra]) + 'L' + pt([b[0] + nx * rb, b[1] + ny * rb]) +
-      'L' + pt([b[0] - nx * rb, b[1] - ny * rb]) + 'L' + pt([a[0] - nx * ra, a[1] - ny * ra]) + 'Z';
+  const circ = (c, r) => `M${n1(c[0] - r)} ${n1(c[1])}a${n2(r)} ${n2(r)} 0 1 0 ${n1(2 * r)} 0a${n2(r)} ${n2(r)} 0 1 0 ${n1(-2 * r)} 0Z`;
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  // A smooth line from the point the pen is on (p[0]) through the rest of p.
+  function flow(p) {
+    if (p.length === 2) return 'L' + pt(p[1]);
+    let o = '';
+    for (let i = 1; i < p.length - 1; i++) o += 'Q' + pt(p[i]) + ' ' + pt(i === p.length - 2 ? p[i + 1] : mid(p[i], p[i + 1]));
+    return o;
   }
-  // An arm or a leg: thicker near the body, with a rounded joint in the middle.
-  const limb = (p, r) => taper(p[0], p[1], r[0], r[1]) + taper(p[1], p[2], r[1], r[2]) + circ(p[0], r[0]) + circ(p[1], r[1]) + circ(p[2], r[2]);
+  // A closed smooth shape around the points.
+  function blob(p) {
+    const n = p.length;
+    let o = 'M' + pt(mid(p[n - 1], p[0]));
+    for (let i = 0; i < n; i++) o += 'Q' + pt(p[i]) + ' ' + pt(mid(p[i], p[(i + 1) % n]));
+    return o + 'Z';
+  }
 
-  // Mike's shirt, taken from his own drawing and brought down to this figure's size.
-  function fromArt(d, kx, ky, ox, oy, dy) {
-    let i = 0;
-    return d.replace(/-?\d+(\.\d+)?/g, (m) => n1(i++ % 2 === 0 ? (m - ox) * kx : (m - oy) * ky + dy));
+  // ── Mike's body: an athlete's build ────────────────────────
+  // How thick each part of a limb is: [how far along it, front side, back side]
+  // (seen from the front: outer side, inner side). ua/fa: upper arm, forearm · th/sh: thigh, shin.
+  const BODY = {
+    side: {
+      ua: [[0, 8.5, 8.5], [0.22, 8.1, 8.5], [0.5, 8.8, 7.8], [0.76, 7.2, 6.3], [1, 5.4, 5.4]],
+      fa: [[0, 5.6, 5.4], [0.22, 7.1, 6.3], [0.5, 5.9, 5.4], [0.8, 4.4, 4.0], [1, 3.8, 3.8]],
+      th: [[0, 11.6, 12.3], [0.2, 12.8, 12.3], [0.45, 12.3, 10.8], [0.72, 10.1, 8.5], [0.9, 8.1, 7.2], [1, 7.4, 6.9]],
+      sh: [[0, 7.2, 7.2], [0.14, 6.7, 9.4], [0.32, 6.3, 10.5], [0.56, 5.4, 7.6], [0.82, 4.5, 5.0], [1, 4.1, 4.6]],
+      cut: [[0, 12.3, 13.0], [0.2, 13.6, 13.2], [0.42, 13.6, 12.4]],              // the leg of his shorts, a little looser than the thigh
+    },
+    front: {
+      ua: [[0, 8.2, 5.6], [0.2, 8.6, 5.8], [0.46, 7.2, 6.6], [0.72, 6.0, 5.8], [1, 4.7, 4.7]],
+      fa: [[0, 5.0, 4.8], [0.22, 6.2, 5.6], [0.5, 5.2, 4.8], [0.8, 3.9, 3.6], [1, 3.4, 3.4]],
+      th: [[0, 9.6, 9.6], [0.2, 10.8, 9.6], [0.45, 10.6, 8.2], [0.74, 8.4, 7.6], [0.9, 6.8, 6.8], [1, 6.1, 6.1]],
+      sh: [[0, 6.1, 6.1], [0.14, 6.8, 6.8], [0.3, 7.2, 7.7], [0.56, 5.6, 5.8], [0.82, 4.1, 4.2], [1, 3.8, 3.9]],
+      cut: [[0, 10.0, 10.2], [0.2, 11.6, 10.4], [0.42, 11.8, 9.8]],
+    },
+  };
+  // One part of a limb, from joint a to joint b. Gives its outline, a way to find a
+  // point on it (t along, s across: -1 back edge .. 1 front edge) and the round joints.
+  function part(a, b, prof, sgn) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const nx = dy / len * sgn, ny = -dx / len * sgn;                 // towards the front (or outer) side
+    const wide = (t, k) => {
+      if (t <= prof[0][0]) return prof[0][k];
+      for (let i = 1; i < prof.length; i++) {
+        if (t <= prof[i][0]) { const p = prof[i - 1], q = prof[i]; return p[k] + (q[k] - p[k]) * (t - p[0]) / (q[0] - p[0]); }
+      }
+      return prof[prof.length - 1][k];
+    };
+    const at = (q) => { const w = q[1] * wide(q[0], q[1] >= 0 ? 1 : 2); return [a[0] + dx * q[0] + nx * w, a[1] + dy * q[0] + ny * w]; };
+    const plus = prof.map((r) => at([r[0], 1])), minus = prof.map((r) => at([r[0], -1]));
+    // always drawn the same way round, so the parts of a limb join into one shape
+    const one = sgn > 0 ? minus : plus, two = (sgn > 0 ? plus : minus).slice().reverse();
+    const cap = (t) => { const wp = wide(t, 1), wm = wide(t, 2), c = (wp - wm) / 2; return circ([a[0] + dx * t + nx * c, a[1] + dy * t + ny * c], (wp + wm) / 2); };
+    return { d: 'M' + pt(one[0]) + flow(one) + 'L' + pt(two[0]) + flow(two) + 'Z', at, cap };
   }
-  const TORSO_ART = 'M181 528C150 540 118 562 104 596C96 618 100 660 108 700C112 730 102 780 102 830C102 900 150 1004 253 1004' +
-    'C356 1004 404 900 404 830C404 780 394 730 398 700C406 660 410 618 402 596C388 562 356 540 325 528Q253 600 181 528Z';
-  const COLLAR_ART = 'M181 528Q253 600 325 528';
-  const TORSO_F = fromArt(TORSO_ART, 0.105, 0.105, 253, 1004, 2.5), TORSO_S = fromArt(TORSO_ART, 0.082, 0.105, 253, 1004, 2.5);
-  const COLLAR_F = fromArt(COLLAR_ART, 0.105, 0.105, 253, 1004, 2.5), COLLAR_S = fromArt(COLLAR_ART, 0.082, 0.105, 253, 1004, 2.5);
-  const LOGO = 'M' + [[0, 32], [0, 0], [10, 0], [20, 14], [30, 0], [40, 0], [40, 32], [31, 32], [31, 13], [22, 26], [18, 26], [9, 13], [9, 32]]
-    .map((q) => n2(4.3 + q[0] * 0.14) + ' ' + n2(-39.6 + q[1] * 0.14)).join('L') + 'Z';
-  const SLEEVE = 'M-5.3 0A5.3 5.3 0 0 1 5.3 0L4.7 9.6Q0 10.5 -4.9 9.8Z';
+  // The trunk, measured from the hips: broad shoulders, a deep chest, a narrow waist.
+  const half = (r) => r.concat(r.slice(1, -1).reverse().map((q) => [-q[0], q[1]]));      // the other side is the same
+  const TF = half([[0, -44], [7.4, -49.4], [15, -47], [22.5, -45.2], [26.4, -40], [26.2, -32.5], [22, -23.5], [16.2, -14],
+    [15.2, -7.5], [20.4, -1.5], [21.6, 4], [13, 9.8], [0, 11]]);
+  const TS = [[6, -46.4], [11.5, -44.8], [18, -40.4], [20, -34], [17.4, -27], [14, -20], [12, -10], [10.6, -2], [9, 5.4], [2.4, 11.6],
+    [-6, 12], [-12.8, 7.6], [-14.8, 0.5], [-12.6, -7], [-9.4, -14], [-10.6, -22.5], [-14.2, -31], [-14.8, -39.5], [-11.4, -46], [-6, -48.6]];
+  const TORSO_F = blob(TF), TORSO_S = blob(TS);
+  // His shorts on the trunk: the same outline from one side of the waist round to the other.
+  const arc = (p, a, b) => {
+    let o = 'M' + pt(mid(p[a - 1], p[a]));
+    for (let i = a; i <= b; i++) o += 'Q' + pt(p[i]) + ' ' + pt(mid(p[i], p[i + 1]));
+    return o + 'Z';
+  };
+  const SHORTS_F = arc(TF, 9, 15), SHORTS_S = arc(TS, 7, 13);
+  const BAND_F = 'M' + pt(mid(TF[8], TF[9])) + 'L' + pt(mid(TF[15], TF[16])), BAND_S = 'M' + pt(mid(TS[6], TS[7])) + 'L' + pt(mid(TS[13], TS[14]));
+  // (seen from the front the trunk's lower edge would draw a line across his shorts: this hides it)
+  const CROTCH_F = 'M' + pt(mid(TF[10], TF[11])) + [11, 12, 13].map((i) => 'Q' + pt(TF[i]) + ' ' + pt(mid(TF[i], TF[i + 1]))).join('');
+  const NAVEL = `<path d="M0 -10.6v1.5" fill="none" stroke="${K.groove}" stroke-width="1.1" stroke-linecap="round"/>`;
   const SHOE = 'M-4.6 -2C-5.7 1.2 -5.9 3.4 -5.1 4.9Q-4.7 6 -3.3 6L10.8 6Q13.2 6 13 4.3C12.7 2.6 10.7 1.8 7.9 1.2C5.4 0.6 4 -0.6 3.8 -2Z';
   const SOLE = 'M-5.4 4.4L13 4.4Q13.2 6 10.8 6L-3.3 6Q-4.7 6 -5.1 4.9Z';
 
   // The head is a picture; the eyes, brows and mouth are drawn on it so they can move.
-  const HW = 40, HK = HW / 438, HH = 539 * HK, OV = 2.2;
+  const HW = 35, HK = HW / 438, HH = 539 * HK, OV = 2.2;
   const HEAD = `<image href="media/mike/head.webp" x="${-HW / 2}" y="${n2(OV - HH)}" width="${HW}" height="${n2(HH)}"/>`;
   const fx = (x) => (x - 219) * HK, fy = (y) => (y - 539) * HK + OV;
   function face(look, blink) {
@@ -145,29 +199,157 @@
     return '';
   }
 
-  // Returns the parts of one frame: everything behind the head, where the head goes,
-  // the face, and what is drawn over the head.
-  function draw(p, scene, blink) {
-    const front = scene.view === 'front';
-    const s = solve(p, front);
-    const sleeve = (k, col) => {
-      const e = s.arm[k][0], o = s.S[k];
-      return `<g transform="translate(${pt(o)}) rotate(${n1(Math.atan2(o[0] - e[0], e[1] - o[1]) / D)})">${inked(SLEEVE, col)}</g>`;
+  // ── The muscles ────────────────────────────────────────────
+  // Every muscle is drawn on him: the quiet ones as shapes under his skin, the ones an
+  // exercise works lit from inside (see MUS below for which); a working muscle also
+  // glows through his shorts. A muscle is two edges;
+  // its fibres run between them. On a limb a point is [how far along, across: -1 back
+  // edge .. 1 front edge] (seen from the front: inner .. outer); on the trunk it is a
+  // place measured from the hips, +x being his chest side (seen from the front, one
+  // half is given and the other mirrors it).
+  const mu2 = (top, bot, cuts) => ({ top, bot, cuts });
+  const MUSCLE = {
+    side: {
+      ua: {
+        tri: mu2([[0.24, -0.14], [0.46, -0.06], [0.72, -0.16], [0.95, -0.5]], [[0.24, -0.9], [0.46, -1], [0.72, -0.97], [0.95, -0.85]]),
+        bi: mu2([[0.32, 0.9], [0.52, 1], [0.76, 0.98], [0.96, 0.7]], [[0.32, 0.14], [0.52, 0.04], [0.76, 0.1], [0.96, 0.3]]),
+        delt: mu2([[-0.2, 0.06], [-0.14, 0.92], [0.14, 1], [0.47, 0.1]], [[-0.2, -0.06], [-0.14, -0.92], [0.14, -1], [0.47, -0.12]]),
+      },
+      fa: { fore: mu2([[0.03, 0.82], [0.26, 1], [0.56, 0.92], [0.86, 0.6]], [[0.03, -0.82], [0.26, -1], [0.56, -0.92], [0.86, -0.6]]) },
+      th: {
+        ham: mu2([[0.2, -0.44], [0.45, -0.48], [0.7, -0.42], [0.95, -0.3]], [[0.2, -0.93], [0.45, -0.99], [0.7, -0.97], [0.95, -0.86]]),
+        quad: [
+          mu2([[0.12, 0.3], [0.4, 0.38], [0.7, 0.36], [0.95, 0.36]], [[0.12, -0.2], [0.4, -0.36], [0.7, -0.3], [0.95, 0]]),          // the outer sweep
+          mu2([[0.06, 0.62], [0.3, 0.99], [0.62, 0.99], [0.94, 0.82]], [[0.06, 0.28], [0.3, 0.46], [0.62, 0.44], [0.94, 0.44]]),      // the front of the thigh
+        ],
+      },
+      sh: {
+        shin: mu2([[0.06, 0.95], [0.4, 0.98], [0.78, 0.92]], [[0.06, 0.36], [0.4, 0.32], [0.78, 0.5]]),
+        calf: mu2([[0.03, -0.1], [0.24, -0.06], [0.5, -0.2], [0.78, -0.5]], [[0.03, -0.8], [0.24, -1], [0.48, -0.99], [0.78, -0.86]]),
+      },
+      torso: {
+        obl: mu2([[8.6, -27.4], [7.4, -19], [6.2, -10], [5.2, -3]], [[-3.8, -25.6], [-3.8, -18], [-3, -10], [-1.6, -4]]),
+        low: mu2([[-9, -16], [-10, -10], [-11.8, -5]], [[-4, -16], [-3.8, -10], [-4.4, -5]]),
+        back: mu2([[-13.4, -40.4], [-13.6, -32], [-10.6, -23.4], [-9, -17]], [[-4.8, -39.6], [-5.2, -31], [-4.6, -23.4], [-4.4, -17.2]]),
+        abs: mu2([[15.2, -27.4], [13.2, -20], [11.4, -10], [10, -1]], [[10, -28], [8.6, -20], [7.2, -10], [6.2, -1]], [0.24, 0.48, 0.72]),
+        chest: mu2([[3, -42.6], [9, -44.2], [15, -42.2], [18.8, -36.8]], [[3, -38.2], [7, -31], [12.6, -28.2], [17.6, -31.4]]),
+        trap: mu2([[-13.2, -41.6], [-10.8, -45.8], [-6, -48.2]], [[-5.4, -41], [-3.6, -44.2], [-0.8, -47]]),
+      },
+      hip: { hip: mu2([[-0.14, 0.9], [0.03, 1], [0.2, 0.96]], [[-0.14, 0.3], [0.03, 0.34], [0.2, 0.66]]) },     // on the thigh, under the shorts
+      // drawn over the near leg: it wraps the hip
+      over: { glute: mu2([[-4.2, -8.6], [2, -4.4], [4, 2.2], [0.8, 9.2]], [[-11, -8], [-14, -1], [-13, 5.6], [-6.4, 9.4]]) },
+    },
+    front: {
+      ua: {
+        bi: mu2([[0.32, 0.34], [0.52, 0.42], [0.76, 0.36], [0.96, 0.2]], [[0.32, -0.82], [0.52, -0.99], [0.76, -0.92], [0.96, -0.5]]),
+        tri: mu2([[0.32, 0.96], [0.5, 1], [0.76, 0.96], [0.94, 0.82]], [[0.32, 0.58], [0.5, 0.56], [0.76, 0.54], [0.94, 0.6]]),
+        delt: mu2([[-0.2, 0.3], [-0.12, 0.97], [0.16, 1], [0.47, 0.5]], [[-0.2, 0.1], [-0.12, -0.72], [0.16, -0.64], [0.47, 0.2]]),
+      },
+      fa: { fore: mu2([[0.03, 0.82], [0.26, 1], [0.56, 0.92], [0.86, 0.6]], [[0.03, -0.82], [0.26, -1], [0.56, -0.92], [0.86, -0.6]]) },
+      th: {
+        add: mu2([[0.08, -0.4], [0.3, -0.46], [0.62, -0.58]], [[0.08, -0.97], [0.3, -0.99], [0.62, -0.92]]),
+        quad: [
+          mu2([[0.12, 0.95], [0.4, 0.99], [0.7, 0.96], [0.92, 0.74]], [[0.12, 0.48], [0.4, 0.58], [0.7, 0.5], [0.92, 0.36]]),          // outer
+          mu2([[0.06, 0.3], [0.34, 0.44], [0.64, 0.36], [0.92, 0.22]], [[0.06, -0.24], [0.34, -0.34], [0.64, -0.3], [0.92, -0.2]]),    // middle
+          mu2([[0.64, -0.44], [0.75, -0.42], [0.86, -0.34], [0.95, -0.3]], [[0.64, -0.8], [0.75, -0.98], [0.86, -0.99], [0.95, -0.6]]),   // the teardrop over the knee
+        ],
+      },
+      sh: {
+        shin: mu2([[0.08, 0.36], [0.4, 0.34], [0.8, 0.3]], [[0.08, -0.3], [0.4, -0.3], [0.8, -0.24]]),
+        calf: [
+          mu2([[0.05, 0.96], [0.28, 1], [0.56, 0.9]], [[0.05, 0.5], [0.28, 0.44], [0.56, 0.62]]),
+          mu2([[0.05, -0.5], [0.3, -0.42], [0.6, -0.62]], [[0.05, -0.96], [0.3, -1], [0.6, -0.9]]),
+        ],
+      },
+      torso: {
+        back: mu2([[24.6, -38], [25.2, -32], [21.8, -24.6], [18, -19]], [[21.4, -37.4], [21.6, -31.4], [19.2, -25.4], [16.6, -20.4]]),
+        obl: mu2([[20.6, -27.8], [17.4, -19.6], [14.6, -10.6], [14.8, -3]], [[9.8, -28], [9.8, -20], [9, -11], [7.6, -3]]),
+        abs: mu2([[8.2, -29.4], [8.4, -20], [7.6, -10], [5.8, -1]], [[0.9, -29.4], [0.9, -20], [0.9, -10], [0.9, -1]], [0.24, 0.48, 0.72]),
+        chest: mu2([[1.1, -42.8], [9.5, -44.6], [18.5, -43.8], [24, -39]], [[1.1, -31], [9, -29.2], [17, -30.8], [24, -37]]),
+        trap: mu2([[7, -48], [13, -47.2], [21, -45.6]], [[6.6, -45.4], [12, -44.6], [21, -44.2]]),
+      },
+      over: {                                                    // under the shorts
+        glute: mu2([[15.6, -7], [18.4, -1.5], [19.6, 4.4]], [[11.6, -6.6], [13.6, -1.5], [14.6, 4.2]]),
+        hip: mu2([[5.2, -1], [10.4, 1], [14.6, 5.2]], [[4, 4.4], [8.2, 7.2], [12, 8.4]]),
+      },
+    },
+  };
+  const HOT = { lo: [190, 28, 40], hi: [255, 92, 48], glow: '#ff2a2a', edge: '#5e0a12', shine: '#ffd9b8', help: '#f0937c' };
+  const COOL = { lo: [20, 150, 172], hi: [104, 242, 255], glow: '#37e6ff', edge: '#083f52', shine: '#e2fdff', help: '#8fd3e0' };
+  const QUIET = {};
+  const tint = (pal, u) => 'rgb(' + pal.lo.map((v, i) => Math.round(v + (pal.hi[i] - v) * u)).join(',') + ')';
+  const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  const fibres = (g, fs) => fs.map((f) => { const p = g.top.map((q, i) => lerp(q, g.bot[i], f)); return 'M' + pt(p[0]) + flow(p); }).join('');
+  const across = (arr, c) => { const x = c * (arr.length - 1), i = Math.min(arr.length - 2, Math.floor(x)); return lerp(arr[i], arr[i + 1], x - i); };
+  // The muscles of one part of the body. `at` puts a muscle's point into the picture.
+  // m: { on: which muscles work (2) or help (1), h: how brightly they glow, pal }
+  function flesh(defs, at, m, far, mirror) {
+    let rest = '', sheen = '', cuts = '', lit = '';
+    const one = (key, sh, map) => {
+      const g = { top: sh.top.map(map), bot: sh.bot.map(map) }, v = m.on[key] || 0;
+      const d = 'M' + pt(g.top[0]) + flow(g.top) + 'L' + pt(g.bot[g.bot.length - 1]) + flow(g.bot.slice().reverse()) + 'Z';
+      const cut = sh.cuts ? sh.cuts.map((c) => 'M' + pt(across(g.top, c)) + 'L' + pt(across(g.bot, c))).join('') : '';
+      if (!v) { rest += d; sheen += fibres(g, [0.2]); cuts += cut; return; }
+      if (v === 1) {
+        lit += `<path d="${d}" fill="${m.pal.help}"${far ? ' opacity=".6"' : ''}/><path d="${fibres(g, [0.3, 0.7])}" fill="none" stroke="${m.pal.edge}" stroke-width=".4" stroke-linecap="round" opacity=".5"/>`;
+      } else {
+        const u = far ? m.h * 0.5 : m.h;
+        lit += `<path d="${d}" fill="none" stroke="${m.pal.glow}" stroke-width="${n1(2.4 + 2.8 * m.h)}" stroke-linejoin="round" opacity="${n2(0.22 + 0.36 * u)}"/>` +
+          `<path d="${d}" fill="${tint(m.pal, u)}" stroke="${m.pal.edge}" stroke-width=".5" stroke-linejoin="round"/>` +
+          `<path d="${fibres(g, [0.34, 0.54, 0.74])}" fill="none" stroke="${m.pal.edge}" stroke-width=".42" stroke-linecap="round" opacity=".55"/>` +
+          `<path d="${fibres(g, [0.16])}" fill="none" stroke="${m.pal.shine}" stroke-width="${n2(0.6 + 0.5 * u)}" stroke-linecap="round" opacity="${n2(0.4 + 0.5 * u)}"/>`;
+      }
+      if (cut) lit += `<path d="${cut}" fill="none" stroke="${m.pal.edge}" stroke-width="1" stroke-linecap="round"/>`;
     };
-    const arm = (k, far) => inked(limb([s.S[k], s.arm[k][0], s.arm[k][1]], ARM_R), far ? K.skinFar : K.skin) +
-      `<circle cx="${n1(s.arm[k][1][0])}" cy="${n1(s.arm[k][1][1])}" r="4.1" fill="${far ? K.skinFar : K.skin}" stroke="${K.ink}" stroke-width="${LINE}"/>` +
-      sleeve(k, far ? K.shirtFar : K.shirt);
+    Object.keys(defs).forEach((key) => {
+      (Array.isArray(defs[key]) ? defs[key] : [defs[key]]).forEach((sh) => {
+        one(key, sh, at);
+        if (mirror) one(key, sh, (q) => at([-q[0], q[1]]));
+      });
+    });
+    return {
+      rest: (rest ? `<path d="${rest}" fill="${far ? K.skinFar : K.skin}"/><path d="${sheen}" fill="none" stroke="${K.light}" stroke-width=".7" stroke-linecap="round" opacity="${far ? 0.25 : 0.8}"/>` : '') +
+        (cuts ? `<path d="${cuts}" fill="none" stroke="${K.groove}" stroke-width="1" stroke-linecap="round"/>` : ''),
+      lit,
+    };
+  }
+  const same = (q) => q;
+
+  // Returns the parts of one frame: everything behind the head, where the head goes,
+  // the face, and what is drawn over the head. `hot`: { h: 0..1, cool } lights the working muscles.
+  function draw(p, scene, blink, hot) {
+    const front = scene.view === 'front', B = front ? BODY.front : BODY.side, MS = front ? MUSCLE.front : MUSCLE.side;
+    const s = solve(p, front);
+    const m = { on: hot && scene.mus ? scene.mus.on : QUIET, h: hot ? Math.max(0, Math.min(1, hot.h)) : 0, pal: hot && hot.cool ? COOL : HOT };
+    const arm = (k, far) => {
+      const sgn = front && k === 'L' ? -1 : 1, hand = s.arm[k][1];
+      const up = part(s.S[k], s.arm[k][0], B.ua, sgn), low = part(s.arm[k][0], hand, B.fa, sgn);
+      const f = flesh(MS.fa, low.at, m, far), u = flesh(MS.ua, up.at, m, far);
+      return inked(up.d + low.d + up.cap(0) + up.cap(1) + low.cap(1), far ? K.bodyFar : K.body) + f.rest + u.rest + f.lit + u.lit +
+        `<circle cx="${n1(hand[0])}" cy="${n1(hand[1])}" r="5.3" fill="${far ? K.skinFar : K.skin}" stroke="${K.ink}" stroke-width="${LINE}"/>`;
+    };
     const shoe = (k, far) => {
       const f = s.foot[k], flip = front && k === 'L';
-      return `<g transform="translate(${pt(s.leg[k][1])}) rotate(${n1(Math.atan2(f[1], f[0]) / D)})${flip ? ' scale(1 -1)' : ''}${front ? ' scale(.74 1)' : ''}">` +
+      return `<g transform="translate(${pt(s.leg[k][1])}) rotate(${n1(Math.atan2(f[1], f[0]) / D)})${flip ? ' scale(1 -1)' : ''} scale(${front ? '.86 1.14' : '1.14'})">` +
         inked(SHOE, far ? K.shoeFar : K.shoe) + `<path d="${SOLE}" fill="${far ? K.soleFar : K.sole}"/></g>`;
     };
-    const leg = (k, far) => inked(limb([s.H[k], s.leg[k][0], s.leg[k][1]], LEG_R), far ? K.legFar : K.leg) + shoe(k, far);
-    const torso = `<g transform="translate(${pt(s.hip)}) rotate(${n1(p.t)})">${inked(front ? TORSO_F : TORSO_S, K.shirt)}` +
-      `<path d="${front ? COLLAR_F : COLLAR_S}" fill="none" stroke="${K.collar}" stroke-width="1.3" stroke-linecap="round"/>` +
-      (front ? `<path d="${LOGO}" fill="${K.logo}"/>` : '') + '</g>';
+    const leg = (k, far) => {
+      const sgn = front && k === 'L' ? -1 : 1;
+      const th = part(s.H[k], s.leg[k][0], B.th, sgn), sh = part(s.leg[k][0], s.leg[k][1], B.sh, sgn), cut = part(s.H[k], s.leg[k][0], B.cut, sgn);
+      const a = flesh(MS.sh, sh.at, m, far), b = flesh(MS.th, th.at, m, far), c = MS.hip ? flesh(MS.hip, th.at, m, far).lit : '';
+      // (the round top of the thigh is left out: his shorts cover the hip)
+      return inked(th.d + sh.d + th.cap(1) + sh.cap(1), far ? K.bodyFar : K.body) + a.rest + b.rest + a.lit + b.lit +
+        inked(cut.d, far ? K.shortsFar : K.shorts) + c + shoe(k, far);
+    };
+    const place = `<g transform="translate(${pt(s.hip)}) rotate(${n1(p.t)})">`;
+    const tm = flesh(MS.torso, same, m, false, front);
+    const torso = place + inked(front ? TORSO_F : TORSO_S, K.body) + tm.rest + (front ? NAVEL : '') +
+      tm.lit + `<path d="${front ? SHORTS_F : SHORTS_S}" fill="${K.shorts}"/>` +
+      (front ? `<path d="${CROTCH_F}" fill="none" stroke="${K.shorts}" stroke-width="3.2" stroke-linecap="round"/>` : '') +
+      `<path d="${front ? BAND_F : BAND_S}" fill="none" stroke="${K.band}" stroke-width="1.6"/>` +
+      (front ? flesh(MS.over, same, m, false, true).lit : '') + '</g>';
     const nk = [add(s.hip, s.up, TORSO - 9), add(s.hip, s.up, TORSO + 2)];
-    const neck = seg(nk, 8 + 2 * LINE, K.ink) + seg(nk, 8, K.neck);
+    const neck = seg(nk, 13 + 2 * LINE, K.ink) + seg(nk, 13, K.neck);
     const head = add(s.neck, [Math.sin((p.t + p.h) * D), -Math.cos((p.t + p.h) * D)], 24);
     const xs = [s.hip[0], s.leg.R[1][0], s.leg.L[1][0], head[0]];
     const lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs);
@@ -176,7 +358,7 @@
     return {
       back: scenery + (front
         ? leg('L') + leg('R') + neck + torso + arm('L') + arm('R')
-        : arm('L', true) + leg('L', true) + neck + torso + leg('R')),
+        : arm('L', true) + leg('L', true) + neck + torso + leg('R') + place + flesh(MS.over, same, m).lit + '</g>'),
       head: `translate(${pt(s.neck)}) rotate(${n1(p.t + p.h)})`,
       face: face(p.look + (front ? 0 : 0.75), blink),
       top: front ? '' : arm('R'),
@@ -191,7 +373,7 @@
   const STAND_F = { lR: [8, -6], lL: [8, -6] };
   const STAND_S = { kR: [103, GY], kL: [98, GY] };
   const HIPS_S = { kR: [103, GY], kL: [98, GY], hR: [105, 113], hL: [103, 113] };                    // hands on the hips
-  const WIDE_F = { kR: [140, GY], kL: [60, GY], aR: [25, -125], aL: [25, -125] };                    // feet apart, hands together
+  const WIDE_F = { kR: [140, GY], kL: [60, GY], aR: [8, -125], aL: [8, -125] };                    // feet apart, hands together
   const SUP = { x: 30, y: 71, t: -88, h: 12, kR: [166, GY], kL: [162, GY], hR: [136, 191], hL: [134, 191] };   // on the back, knees bent
   const PRONE = { x: -4, y: 71.4, kR: [20, 197], kL: [20, 197], fR: -90, fL: -90 };                  // face down
   const TOES = { kR: [36, 188], kL: [33, 188], fR: 40, fL: 40 };                                     // feet back, on the toes
@@ -565,6 +747,33 @@
     ex.cycle = ex.frames.reduce((sum, f) => sum + (f.d || 600) + (f.hold || 0), 0);
   });
 
+  // Which muscles each exercise uses: the main ones, then (after the bar) the helpers.
+  const MUS_NAME = {
+    quad: 'جلوی ران', ham: 'پشت ران', add: 'داخل ران', glute: 'باسن', calf: 'ساق پا', shin: 'جلوی ساق', hip: 'لگن',
+    abs: 'شکم', obl: 'پهلو', chest: 'سینه', back: 'پشت', low: 'کمر',
+    delt: 'شانه', bi: 'جلو بازو', tri: 'پشت بازو', fore: 'ساعد', neck: 'گردن', trap: 'سرشانه',
+  };
+  const MUS = {
+    breathe: 'chest | abs', breatheUp: 'chest | abs delt', neckTilt: 'neck trap', neckTurn: 'neck trap', shrug: 'trap | delt',
+    sideReach: 'obl | delt', sideBend: 'obl', kneeExt: 'quad', ankle: 'calf shin', sitMarch: 'hip | quad abs', hamstring: 'ham',
+    march: 'hip quad | calf', marchFree: 'hip quad | calf delt', heelRaise: 'calf', calfRaise: 'calf', calf: 'calf',
+    sideLeg: 'glute | obl', backLeg: 'glute | ham low', oneLeg: 'glute calf | abs',
+    squat: 'quad glute | ham', fullSquat: 'quad glute | ham abs', sumoSquat: 'quad add glute', sitStand: 'quad glute', wallSit: 'quad | glute',
+    lunge: 'quad glute | ham calf', sideLunge: 'quad add glute', shoulder: 'delt | back', armCircles: 'delt | trap',
+    foldStand: 'ham low', seatedFold: 'ham low', childPose: 'low back', kneeHug: 'low glute', cobra: 'abs | low',
+    wallPush: 'chest tri | delt', inclinePush: 'chest tri | delt abs', kneePush: 'chest tri | delt abs', pushUp: 'chest tri | delt abs',
+    chairDip: 'tri | delt chest', plank: 'abs | delt quad low', climber: 'abs hip | delt quad', bridge: 'glute ham | low',
+    birdDog: 'low glute | delt abs', superman: 'low glute | back ham', crunch: 'abs', legRaise: 'abs hip', standCrunch: 'abs obl | hip',
+    sideStep: 'glute quad | calf', stepJack: 'delt glute | calf', jack: 'delt calf | quad glute',
+    highKnees: 'hip quad | calf abs', buttKick: 'ham | calf', punches: 'delt tri | abs chest', walk: 'quad calf | glute',
+  };
+  Object.keys(EX).forEach((id) => {
+    const parts = (MUS[id] || '').split('|').map((t) => t.trim().split(/\s+/).filter(Boolean)), on = {};
+    (parts[1] || []).forEach((k) => { on[k] = 1; });
+    parts[0].forEach((k) => { on[k] = 2; });
+    EX[id].mus = { on, main: parts[0], names: parts[0].map((k) => MUS_NAME[k]) };
+  });
+
   const SKIP = { d: 1, hold: 1 };
   function mix(a, b, u) {
     const out = {};
@@ -594,16 +803,37 @@
 
   const SVG = '<svg class="fig" viewBox="22 8 170 198" aria-hidden="true">';
   // Moves on the floor sit a little higher in the picture, so they are not stuck to its bottom edge.
-  function frame(ex) {
-    const k = ex.fit ? ex.fit[0] : 1, dx = ex.fit ? ex.fit[1] : 0, dy = ex.prop === 'mat' ? -30 : 0;
+  // `floor`: keep the feet on the bottom line (the workout stage has its own floor).
+  function frame(ex, floor) {
+    const k = ex.fit ? ex.fit[0] : 1, dx = ex.fit ? ex.fit[1] : 0, dy = ex.prop === 'mat' && !floor ? -30 : 0;
     return k === 1 && !dx && !dy ? '<g>' : `<g transform="translate(${n1(107 * (1 - k) + dx)} ${n1(201 * (1 - k) + dy)}) scale(${k})">`;
   }
 
   const Moves = {
-    EX,
+    EX, mix, poseAt,
+    // A figure that is told which pose to show: the workout moves it in time with the music.
+    puppet(node, id) {
+      const ex = EX[id];
+      node.innerHTML = SVG + frame(ex, true) + '<g></g><g>' + HEAD + '<g></g></g><g></g></g></svg>';
+      const svg = node.firstChild, parts = svg.firstChild.childNodes;
+      const back = parts[0], head = parts[1], top = parts[2], faceEl = head.childNodes[1];
+      let lastFace = '';
+      svg.style.overflow = 'visible';                // on the stage a wide move may reach past the picture's edge
+      return {
+        // heat: how brightly the working muscles glow (0..1), or null to hide them · cool: a stretch, not an effort
+        show(p, blink, heat, cool) {
+          const o = draw(p, ex, !!blink, heat == null ? null : { h: heat, cool });
+          back.innerHTML = o.back;
+          head.setAttribute('transform', o.head);
+          if (o.face !== lastFace) { lastFace = o.face; faceEl.innerHTML = o.face; }
+          top.innerHTML = o.top;
+        },
+        flip(on) { svg.style.transform = on ? 'scaleX(-1)' : ''; },
+      };
+    },
     // A still picture (for lists).
     still(id, which) {
-      const ex = EX[id], o = draw(ex.poses[which == null ? (ex.thumb || 0) : which], ex, false);
+      const ex = EX[id], o = draw(ex.poses[which == null ? (ex.thumb || 0) : which], ex, false, { h: 0.8 });
       return SVG + frame(ex) + o.back + `<g transform="${o.head}">${HEAD}${o.face}</g>` + o.top + '</g></svg>';
     },
     // A moving picture inside `node`. Returns { pause(on), flip(on), stop() }.
@@ -616,7 +846,7 @@
       const blinkAt = Math.random() * 3000;
       let run = 0, last = performance.now(), paused = false, raf = 0, seen = false, lastFace = '';
       const paint = (p) => {
-        const o = draw(p, ex, (run + blinkAt) % 4300 < 150);
+        const o = draw(p, ex, (run + blinkAt) % 4300 < 150, { h: 0.7 + 0.3 * Math.sin(run / 320) });
         back.innerHTML = o.back;
         head.setAttribute('transform', o.head);
         if (o.face !== lastFace) { lastFace = o.face; faceEl.innerHTML = o.face; }

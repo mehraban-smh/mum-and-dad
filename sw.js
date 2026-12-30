@@ -1,11 +1,12 @@
 /* Offline support: the app keeps working without internet once opened.
  * When you change any file, bump VERSION so phones pick up the new copy. */
-const VERSION = 'dopamine-v6';
+const VERSION = 'dopamine-v7';
 const CORE = [
   './',
   './index.html',
   './css/app.css',
   './css/play.css',
+  './css/workout.css',
   './css/arcade.css',
   './css/blocks.css',
   './css/guess.css',
@@ -19,6 +20,8 @@ const CORE = [
   './js/word-levels.js',
   './js/words.js',
   './js/moves.js',
+  './js/beat.js',
+  './js/workout.js',
   './js/fit.js',
   './js/sleep.js',
   './js/arcade.js',
