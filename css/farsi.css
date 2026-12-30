@@ -1,0 +1,345 @@
+/* خواندن و نوشتن — Persian reading and writing. Dark neon, chunky, almost no text.
+ * Every class starts with fa-. Colours come from the app's variables (--card, --cyan, …). */
+
+.fa-node, .fa-mode, .fa-o, .fa-t, .fa-tile, .fa-tok, .fa-g, .fa-ex, .fa-letter, .fa-num, .fa-speak, .fa-say, .fa-col {
+  font-family: var(--text); color: var(--ink); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.fa-screen b { font-weight: 800; }
+
+/* ── Home ───────────────────────────────────────────────── */
+.fa-home .topbar h1 { font-size: 1.15rem; white-space: nowrap; }
+.fa-hero {
+  display: flex; align-items: center; gap: 16px; padding: 14px 18px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 24px;
+}
+.fa-ring {
+  --p: 0; position: relative; flex: none; width: 86px; height: 86px; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+  background: conic-gradient(var(--lime) calc(var(--p) * 1turn), rgba(255, 255, 255, 0.1) 0);
+  box-shadow: 0 0 24px -6px var(--lime);
+}
+.fa-ring::before { content: ''; position: absolute; top: 9px; right: 9px; bottom: 9px; left: 9px; border-radius: 50%; background: var(--card); }
+.fa-ring b { position: relative; font-family: var(--display); font-weight: 400; font-size: 1.7rem; color: var(--lime); }
+.fa-ring small { position: relative; margin-top: 4px; font-size: 0.62rem; font-weight: 700; color: var(--muted); }
+.fa-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fa-hero-text b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; line-height: 1.35; }
+.fa-hero-text small { font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+
+.fa-go { width: 100%; min-height: 78px; gap: 14px; font-size: 1.25rem; }
+.fa-go-ch {
+  min-width: 58px; height: 58px; padding: 0 12px; border-radius: 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--dark); color: var(--ink); font-family: var(--text); font-weight: 900; font-size: 1.7rem; line-height: 1.6;
+}
+.fa-go-arrow { font-size: 1.1rem; }
+
+.fa-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fa-mode {
+  min-height: 74px; padding: 6px 10px; border-radius: 22px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--card2); border: 2px solid var(--line); box-shadow: 0 5px 0 rgba(0, 0, 0, 0.38);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.fa-mode:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.38); }
+.fa-mode span { font-size: 1.7rem; line-height: 1; }
+.fa-mode b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; white-space: nowrap; }
+.fa-mode.off { opacity: 0.45; }
+.fa-note { margin: 0; padding: 8px 14px; border-radius: 14px; border: 2px dashed var(--line); color: var(--muted); font-size: 0.78rem; font-weight: 700; text-align: center; }
+.fa-note[hidden] { display: none; }
+
+.fa-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fa-node {
+  position: relative; min-height: 84px; padding: 2px 2px 6px; border-radius: 22px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--card); border: 2px solid var(--line);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  animation: fa-rise 0.4s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; animation-delay: calc(var(--i) * 25ms);
+}
+.fa-node b { font-weight: 900; font-size: 1.75rem; line-height: 1.75; white-space: nowrap; }
+.fa-node.wide b { font-size: 1.3rem; line-height: 2.2; }
+.fa-st { font-size: 0.62rem; font-weight: 800; letter-spacing: 1px; line-height: 1; color: var(--muted); }
+.fa-node.done { background: var(--c); border-color: var(--c); color: var(--dark); box-shadow: 0 5px 0 var(--cd); }
+.fa-node.done .fa-st { color: var(--dark); }
+.fa-node.done:active, .fa-node.open:active, .fa-node.cur:active { transform: translateY(4px); box-shadow: none; }
+.fa-node.open { border-color: var(--c); color: var(--c); }
+.fa-node.cur { border: 3px solid var(--c); color: var(--c); box-shadow: 0 0 24px -2px var(--c); }
+.fa-node.cur::after {
+  content: ''; position: absolute; top: -3px; right: -3px; bottom: -3px; left: -3px; border-radius: 22px;
+  border: 3px solid var(--c); animation: fa-ping 1.8s ease-out infinite; pointer-events: none;
+}
+.fa-node.lock { opacity: 0.42; }
+.fa-node.no { animation: fa-shake 0.4s ease; }
+.fa-unlock { align-self: center; margin-top: 6px; }
+
+/* ── Lesson player ──────────────────────────────────────── */
+.fa-bar { display: flex; align-items: center; gap: 10px; }
+.fa-bar .progress { flex: 1; }
+.fa-count { direction: ltr; font-family: var(--display); font-weight: 400; font-size: 0.9rem; color: var(--muted); white-space: nowrap; }
+.fa-ask {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 4px 14px 4px 6px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 18px;
+}
+.fa-ico { flex: none; font-size: 1.45rem; line-height: 1; white-space: nowrap; }
+.fa-ask p { flex: 1; margin: 0; font-size: 0.9rem; font-weight: 700; line-height: 1.5; }
+.fa-say {
+  flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 1.2rem;
+  background: var(--card2); border: 2px solid var(--line);
+}
+.fa-say.playing { border-color: var(--yellow); }
+.fa-stage { flex: 1; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.fa-stage.demoing { padding: 10px; border: 2px dashed var(--purple); border-radius: 26px; }
+.fa-foot { min-height: 70px; display: flex; align-items: center; justify-content: center; }
+.fa-next.wide { width: 100%; }
+.fa-fb {
+  width: 100%; min-height: 64px; padding: 6px 16px 6px 8px; border-radius: 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--card); border: 2px solid var(--line); font-size: 0.92rem; font-weight: 800;
+  animation: fa-rise 0.25s ease backwards;
+}
+.fa-fb.ok { border-color: var(--lime); color: var(--lime); box-shadow: 0 0 22px -6px var(--lime); }
+.fa-fb.ok.solo { justify-content: center; font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
+.fa-fb.no { border-color: var(--red); }
+.fa-fb.hint { border-color: var(--yellow); color: var(--yellow); }
+.fa-fb .btn { flex: none; min-height: 52px; }
+
+/* ── Letters and words ──────────────────────────────────── */
+.fa-w { font-family: var(--text); font-weight: 800; white-space: nowrap; }
+.fa-u.hit { color: var(--pink); text-shadow: 0 0 16px var(--pink); }
+.fa-u.got { color: var(--lime); text-shadow: 0 0 16px var(--lime); }
+.fa-u.no { color: var(--red); animation: fa-red 0.5s ease; }
+.fa-pic { font-size: 2.1rem; line-height: 1.2; }
+.fa-pic.big { font-size: 5rem; animation: fa-pop 0.4s ease; }
+/* a picture made of several emoji stays on one line, smaller */
+.fa-pic.many, .fa-oe.many, .fa-bub.many { white-space: nowrap; }
+.fa-pic.many { font-size: 1.3rem; }
+.fa-pic.big.many { font-size: 3.4rem; }
+
+/* 1. Meet the letter */
+.fa-meet { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.fa-letter {
+  position: relative; min-width: 160px; height: 160px; padding: 0 24px; border-radius: 40px;
+  background: var(--card2); border: 4px solid var(--cyan); box-shadow: 0 7px 0 var(--cyan-d), 0 0 40px -6px var(--cyan);
+  animation: fa-pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.fa-letter b { display: block; font-weight: 900; font-size: 4.6rem; line-height: 1.75; white-space: nowrap; }
+.fa-letter span { position: absolute; bottom: 8px; left: 12px; font-size: 1.1rem; }
+.fa-letter:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--cyan-d); }
+.fa-letter.pop, .fa-ex.pop, .fa-num.pop, .fa-tok.pop, .fa-speak.pop, .fa-made.pop { animation: fa-pop 0.3s ease; }
+.fa-forms { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; direction: rtl; }
+.fa-form {
+  min-width: 66px; padding: 0 10px 8px; border-radius: 18px; background: var(--card); border: 2px solid var(--line);
+  display: flex; flex-direction: column; align-items: center;
+  animation: fa-rise 0.4s ease backwards; animation-delay: calc(var(--i) * 90ms + 200ms);
+}
+.fa-form b { font-family: var(--text); font-weight: 800; font-size: 2rem; line-height: 1.8; color: var(--yellow); }
+.fa-pos { display: flex; gap: 3px; direction: rtl; }
+.fa-pos i { width: 11px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
+.fa-pos.p0 i:nth-child(1), .fa-pos.p1 i:nth-child(2), .fa-pos.p2 i:nth-child(3), .fa-pos.p3 i:nth-child(2) { background: var(--yellow); }
+.fa-pos.p3 i:nth-child(1), .fa-pos.p3 i:nth-child(3) { opacity: 0; }
+.fa-tip { margin: 0; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.fa-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.fa-ex {
+  min-height: 66px; padding: 0 14px; border-radius: 20px; display: flex; align-items: center; gap: 8px;
+  background: var(--card); border: 2px solid var(--line); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  animation: fa-rise 0.4s ease backwards; animation-delay: calc(var(--i) * 90ms + 450ms);
+}
+.fa-ex .fa-w { font-size: 1.75rem; line-height: 2; }
+.fa-ex:active { transform: translateY(3px); box-shadow: none; }
+
+.fa-nums { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; direction: rtl; }
+.fa-num {
+  min-height: 132px; padding: 4px 2px 8px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: var(--card); border: 2px solid var(--line); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  animation: fa-rise 0.4s ease backwards; animation-delay: calc(var(--i) * 80ms);
+}
+.fa-num b { font-weight: 900; font-size: 2.6rem; line-height: 1.5; color: var(--cyan); }
+.fa-pips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 48px; }
+.fa-pips i { width: 9px; height: 9px; border-radius: 50%; background: var(--lime); }
+.fa-pips.big { max-width: none; gap: 6px; }
+.fa-pips.big i { width: 13px; height: 13px; background: transparent; border: 2px solid var(--muted); }
+.fa-pips.big i.on { background: var(--lime); border-color: var(--lime); box-shadow: 0 0 10px var(--lime); }
+
+/* 2. Writing pad */
+.fa-write { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.fa-write .tools, .fa-freepad .tools { width: 100%; }
+.fa-write .tool, .fa-freepad .tool { padding: 0 4px; font-size: 0.85rem; white-space: nowrap; }
+.fa-pad-host { width: 100%; }
+.fa-pad {
+  position: relative; width: 100%; max-width: 360px; margin: 0 auto; overflow: hidden;
+  border-radius: 28px; border: 3px solid var(--line);
+  background: linear-gradient(to bottom, transparent 66%, rgba(255, 255, 255, 0.09) 66%, rgba(255, 255, 255, 0.09) 66.6%, transparent 66.6%), var(--bg2);
+  touch-action: none;
+}
+@supports (width: min(1px, 2px)) { .fa-pad { max-width: min(360px, 46vh); } }
+.fa-pad::before { content: ''; display: block; padding-top: 100%; }
+.fa-pad canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.fa-pad-guide, .fa-pad-demo { pointer-events: none; }
+.fa-pad-ink { touch-action: none; }
+.fa-pad.showing { border-color: var(--yellow); }
+.fa-pad.missing .fa-pad-demo { animation: fa-blink 0.55s ease 3; }
+.fa-pad.ok { border-color: var(--lime); box-shadow: 0 0 34px -4px var(--lime); animation: fa-pop 0.45s ease; }
+.fa-pad.no { animation: fa-shake 0.4s ease; }
+.fa-pad.flash { animation: fa-pop 0.45s ease; }
+.fa-clear.pulse { animation: fa-pop 0.35s ease 3; }
+.fa-freepad .tool[disabled] { opacity: 0.4; }
+
+/* 3. Find the letter */
+.fa-find { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.fa-target { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fa-target b {
+  min-width: 92px; padding: 0 20px; border-radius: 24px; text-align: center; white-space: nowrap;
+  border: 3px solid var(--yellow); color: var(--yellow); box-shadow: 0 0 26px -6px var(--yellow);
+  font-family: var(--text); font-weight: 900; font-size: 2.8rem; line-height: 1.8;
+}
+.fa-soup { width: 100%; max-width: 340px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; direction: rtl; }
+.fa-tile {
+  min-height: 86px; padding: 0; border-radius: 20px; background: var(--card2); border: 2px solid var(--line);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.38); font-weight: 800; font-size: 2.4rem; line-height: 1.7;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  animation: fa-rise 0.35s ease backwards; animation-delay: calc(var(--i) * 40ms);
+}
+.fa-tile:active { transform: translateY(4px); box-shadow: none; }
+.fa-tile.got { background: var(--lime); border-color: var(--lime-d); color: var(--dark); box-shadow: 0 5px 0 var(--lime-d), 0 0 22px -4px var(--lime); animation: fa-pop 0.35s ease; }
+.fa-tile.no, .fa-o.no, .fa-t.no { animation: fa-shake 0.4s ease; }
+.fa-words { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.fa-fw {
+  min-height: 96px; padding: 0 14px; border-radius: 24px; display: flex; align-items: center; justify-content: center;
+  background: var(--card); border: 2px solid var(--line); cursor: pointer;
+  animation: fa-rise 0.35s ease backwards; animation-delay: calc(var(--i) * 70ms);
+}
+.fa-fw .fa-w { font-size: 3rem; line-height: 1.9; }
+
+/* 4, 5, 7. One question, big answers */
+.fa-q, .fa-build { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.fa-top { min-height: 118px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; }
+.fa-read {
+  padding: 0 24px; border-radius: 26px; background: var(--card); border: 3px solid var(--cyan); box-shadow: 0 0 28px -6px var(--cyan);
+  font-family: var(--text); font-weight: 900; font-size: 3.2rem; line-height: 1.9; white-space: nowrap;
+}
+.fa-read.digit { min-width: 120px; text-align: center; font-size: 4rem; line-height: 1.5; }
+.fa-opts { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; direction: rtl; }
+.fa-o {
+  min-height: 90px; padding: 2px 6px; border-radius: 22px; display: flex; align-items: center; justify-content: center;
+  background: var(--card2); border: 2px solid var(--line); box-shadow: 0 5px 0 rgba(0, 0, 0, 0.38);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  animation: fa-rise 0.35s ease backwards; animation-delay: calc(var(--i) * 50ms);
+}
+.fa-o:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.38); }
+.fa-o.ok { background: var(--lime); border-color: var(--lime-d); color: var(--dark); box-shadow: 0 5px 0 var(--lime-d), 0 0 26px -4px var(--lime); animation: fa-pop 0.4s ease; }
+.fa-o.no { background: var(--red); border-color: var(--red-d); color: var(--ink); box-shadow: 0 5px 0 var(--red-d); }
+.fa-o.dim { opacity: 0.38; }
+.fa-ol { font-weight: 900; font-size: 2.6rem; line-height: 1.7; white-space: nowrap; }
+.fa-ow { font-weight: 800; font-size: 1.85rem; line-height: 2; white-space: nowrap; }
+.fa-oe { font-size: 2.7rem; line-height: 1.3; }
+.fa-oe.many { font-size: 1.9rem; }
+.fa-heap { max-width: 310px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 2.3rem; line-height: 1.2; }
+.fa-heap > span { animation: fa-rise 0.3s ease backwards; animation-delay: calc(var(--i) * 60ms); }
+.fa-heap.small { max-width: 132px; gap: 2px; font-size: 1.25rem; }
+.fa-speak {
+  flex: none; width: 64px; height: 64px; padding: 0; border: none; border-radius: 50%; font-size: 1.6rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--yellow); box-shadow: 0 5px 0 var(--yellow-d), 0 0 26px -6px var(--yellow);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.fa-speak.big { width: 116px; height: 116px; font-size: 3.1rem; }
+.fa-speak.small { width: 50px; height: 50px; font-size: 1.25rem; }
+.fa-speak:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--yellow-d); }
+.fa-speak.playing { box-shadow: 0 5px 0 var(--yellow-d), 0 0 0 5px rgba(255, 255, 255, 0.35); }
+
+.fa-sent { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.fa-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; direction: rtl; }
+.fa-tok {
+  position: relative; min-height: 58px; padding: 0 12px; border-radius: 16px;
+  background: var(--card); border: 2px solid var(--line); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  font-weight: 800; font-size: 1.7rem; line-height: 2; white-space: nowrap;
+}
+.fa-tok:active { transform: translateY(3px); box-shadow: none; }
+.fa-bub {
+  position: absolute; bottom: 100%; left: 50%; z-index: 3; width: 52px; height: 52px; margin: 0 0 4px -26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--ink); font-size: 1.6rem; line-height: 1;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); pointer-events: none; animation: fa-rise 0.25s ease backwards;
+}
+
+.fa-bub.many { font-size: 0.78rem; }
+
+/* 6, 8. Letter tiles */
+.fa-model { padding: 0 14px; border-radius: 16px; border: 2px dashed var(--line); color: var(--muted); font-family: var(--text); font-weight: 800; font-size: 2.1rem; line-height: 1.9; white-space: nowrap; }
+.fa-arrow { direction: rtl; font-family: var(--display); font-size: 1.9rem; color: var(--muted); }
+.fa-slot {
+  min-width: 230px; min-height: 104px; padding: 0 20px 10px; border-radius: 26px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px;
+  background: var(--bg2); border: 3px solid var(--line);
+}
+.fa-made { min-height: 1.8em; font-family: var(--text); font-weight: 900; font-size: 2.8rem; line-height: 1.8; color: var(--cyan); white-space: nowrap; }
+.fa-gaps { display: flex; gap: 5px; direction: rtl; }
+.fa-gaps i { width: 18px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); }
+.fa-gaps i.on { background: var(--lime); }
+.fa-slot.ok { border-color: var(--lime); box-shadow: 0 0 30px -4px var(--lime); animation: fa-pop 0.45s ease; }
+.fa-slot.ok .fa-made { color: var(--lime); }
+.fa-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; direction: rtl; }
+.fa-t {
+  min-width: 64px; height: 70px; padding: 0 10px; border: none; border-radius: 18px;
+  background: var(--yellow); color: var(--dark); box-shadow: 0 5px 0 var(--yellow-d);
+  font-weight: 900; font-size: 2rem; line-height: 1.6;
+  transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.08s ease;
+  animation: fa-rise 0.35s ease backwards; animation-delay: calc(var(--i) * 40ms);
+}
+.fa-t:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--yellow-d); }
+.fa-t.used { opacity: 0; transform: scale(0.6); pointer-events: none; }
+.fa-t.hint { background: var(--lime); box-shadow: 0 5px 0 var(--lime-d), 0 0 24px -2px var(--lime); animation: fa-pop 0.5s ease 2; }
+
+/* ── Demonstration ──────────────────────────────────────── */
+.fa-demo-tag { padding: 3px 16px; border-radius: 999px; background: var(--purple); color: var(--ink); font-size: 0.82rem; font-weight: 800; }
+.fa-demo { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+.fa-demo-foot { width: 100%; display: flex; align-items: center; gap: 10px; }
+.fa-demo-foot .fa-start { flex: 1; }
+.fa-start.pulse { animation: fa-pop 0.6s ease 3; }
+.fa-hand {
+  position: fixed; top: 0; left: 0; z-index: 80; font-size: 2.6rem; line-height: 1; pointer-events: none; opacity: 0;
+  transition: transform 0.6s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.2s ease;
+}
+.fa-hand span { display: block; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55)); }
+.fa-hand.show { opacity: 1; }
+.fa-hand.tap span { animation: fa-press 0.24s ease; }
+
+/* ── Free writing ───────────────────────────────────────── */
+.fa-guides { display: flex; gap: 8px; padding: 4px 2px 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; direction: rtl; }
+.fa-g {
+  flex: none; min-width: 58px; height: 58px; padding: 0 12px; border-radius: 16px;
+  background: var(--card); border: 2px solid var(--line); font-weight: 800; font-size: 1.5rem; line-height: 1.7; white-space: nowrap;
+}
+.fa-g.on { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 18px -4px var(--cyan); }
+.fa-colors { display: flex; justify-content: center; gap: 16px; }
+.fa-col { width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 3px solid var(--bg); background: var(--c); }
+.fa-col.on { box-shadow: 0 0 0 3px var(--c), 0 0 18px var(--c); }
+
+/* ── Motion: transform and opacity only ─────────────────── */
+/* fa-rise has no end frame and only fills backwards, so each element lands on its own opacity and transform
+   (locked, dimmed, used, pressed) instead of being held at 1 / none by the animation. */
+@keyframes fa-rise { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+@keyframes fa-pop { 0% { transform: scale(1); } 45% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes fa-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@keyframes fa-ping { 0% { transform: scale(1); opacity: 0.8; } 70%, 100% { transform: scale(1.16); opacity: 0; } }
+@keyframes fa-press { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.78); } }
+@keyframes fa-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes fa-red { 0%, 100% { opacity: 1; } 30%, 70% { opacity: 0.25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fa-screen *, .fa-screen *::after, .fa-hand, .fa-hand span {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+  }
+}
+
+/* Short phones (640px high): the letter card and its button fit without scrolling */
+@media (max-height: 700px) {
+  .fa-stage { gap: 8px; min-height: 0; }
+  .fa-meet { gap: 7px; }
+  .fa-letter { min-width: 118px; height: 118px; border-radius: 30px; }
+  .fa-letter b { font-size: 3.3rem; line-height: 1.75; }
+  .fa-form { min-width: 56px; padding: 0 8px 6px; }
+  .fa-form b { font-size: 1.5rem; line-height: 1.7; }
+  .fa-ex { min-height: 52px; padding: 0 10px; }
+  .fa-ex .fa-w { font-size: 1.35rem; line-height: 1.8; }
+  .fa-foot { min-height: 64px; }
+}

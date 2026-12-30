@@ -1,6 +1,6 @@
 /* Offline support: the app keeps working without internet once opened.
  * When you change any file, bump VERSION so phones pick up the new copy. */
-const VERSION = 'dopamine-v5';
+const VERSION = 'dopamine-v6';
 const CORE = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CORE = [
   './css/blocks.css',
   './css/guess.css',
   './css/english.css',
+  './css/farsi.css',
   './fonts/vazirmatn.woff2',
   './fonts/lalezar.ttf',
   './js/config.js',
@@ -26,6 +27,8 @@ const CORE = [
   './js/guess.js',
   './js/english-data.js',
   './js/english.js',
+  './js/farsi-data.js',
+  './js/farsi.js',
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png',

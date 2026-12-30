@@ -21,7 +21,8 @@ build step. Once opened it works without internet.
 ### Learning (یادگیری)
 
 - **انگلیسی (English)**: everyday words and phrases in 24 units (greetings, family, food, doctor, airport, and so on), with the meaning, the sound written in Persian letters, a spoken example and short exercises. There is also an alphabet refresher. The phone's own English voice reads the words; if a phone has no English voice, the section still works without sound. Content is in [js/english-data.js](js/english-data.js).
-- **فارسی (Persian reading and writing)**: lessons that teach the letters step by step, in the order of the first-grade primer. Still being built; not in this version yet.
+- **فارسی (Persian reading and writing)**: 40 lessons, one letter or sound each, in the order of the first-grade primer (numbers are lesson 5). Every word and sentence uses only letters already taught. A lesson shows the letter and its shapes, then mixes finger tracing (checked against the letter), finding the letter, picture and word matching, building words from letter tiles, and reading short sentences. There is a review round for missed items and a free writing pad ([js/farsi.js](js/farsi.js), lessons in [js/farsi-data.js](js/farsi-data.js)).
+  - **Sound.** The lessons speak only if the phone has a Persian voice, or once recordings are added (`window.FA_CLIPS`, a map from clip id to file). Without sound the listening exercises are left out and the lessons run on pictures. [tools/farsi-recording-script.txt](tools/farsi-recording-script.txt) lists the 519 lines to record, in 46 short recordings; the tool that cuts the recordings into clips is not written yet.
 
 ### Body (بدن)
 
